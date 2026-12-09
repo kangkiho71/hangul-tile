@@ -1,0 +1,16 @@
+# 한글 타일 (Hangul Tile)
+
+자음·모음 타일을 모아 한글 단어를 만드는 학습용 단어 게임 프로토타입입니다.
+
+▶ 플레이: https://kangkiho71.github.io/hangul-tile/
+
+## 파일
+- `index.html` — 게임 화면
+- `game.js` — 게임 규칙과 컴퓨터 상대
+- `words.js` — 단어 사전 데이터
+- `meanings.js` — 영어 뜻 데이터
+
+## 데이터 출처 및 라이선스
+- 단어 목록: [mecab-ko-dic](https://bitbucket.org/eunjeon/mecab-ko-dic) 2.1.1 일반명사(NNG)·외래어 — Apache License 2.0
+- 단어 빈도(컴퓨터 사용 단어 선정): [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords) (OpenSubtitles 2018) — CC BY-SA 4.0
+- 영어 뜻: [Kengdic](https://github.com/garfieldnate/kengdic) — MPL 2.0 / LGPL 2.0+
