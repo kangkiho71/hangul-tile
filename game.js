@@ -152,12 +152,50 @@
   const EXT_MEAN = new Map(EXT_RAW.split('\n').map(l => l.split('\t')));
   const meaningOf = w => MEANINGS[w] || EXT_MEAN.get(w) || '';
 
+  // ---------- 예문 (examples.js: 생활 예문+영어 / 우리말샘 사전 예문, 나중에 불러옴) ----------
+  let EXAMPLES = null;
+  function exampleOf(w) {
+    const raw = (typeof HT_EXAMPLES !== 'undefined') ? HT_EXAMPLES : (root && root.HT_EXAMPLES);
+    if (!raw) return null;
+    if (!EXAMPLES) { EXAMPLES = new Map(); raw.split('\n').forEach(l => { const [k, ko, en] = l.split('\t'); if (k && ko && !EXAMPLES.has(k)) EXAMPLES.set(k, { ko, en: en || '' }); }); }
+    const e = EXAMPLES.get(w);
+    // ko: 단어 부분은 {중괄호}로 표시, plain: 중괄호 없는 문장 (음성용)
+    return e ? { ko: e.ko, en: e.en, plain: e.ko.replace(/[{}]/g, ''), daily: !!e.en } : null;
+  }
+
+  // ---------- 학습용 기본 동사·형용사 (레벨에서 컴퓨터가 사용) ----------
+  const VERBS_RAW = `가다=to go|오다=to come|먹다=to eat|마시다=to drink|보다=to see|자다=to sleep|하다=to do|사다=to buy|팔다=to sell|주다=to give|받다=to receive|읽다=to read|쓰다=to write; to use|듣다=to listen|말하다=to speak|배우다=to learn|가르치다=to teach|만나다=to meet|놀다=to play|일하다=to work|공부하다=to study|앉다=to sit|서다=to stand|걷다=to walk|뛰다=to run|타다=to ride|내리다=to get off|열다=to open|닫다=to close|찾다=to find|알다=to know|모르다=to not know|웃다=to laugh|울다=to cry|살다=to live|입다=to wear|벗다=to take off|씻다=to wash|만들다=to make|그리다=to draw|부르다=to sing; to call|기다리다=to wait|시작하다=to start|끝나다=to end|좋아하다=to like|사랑하다=to love|싸우다=to fight|돕다=to help|묻다=to ask|대답하다=to answer|보내다=to send|빌리다=to borrow|버리다=to throw away|잡다=to catch|던지다=to throw|넣다=to put in|꺼내다=to take out|켜다=to turn on|끄다=to turn off|자르다=to cut|요리하다=to cook|청소하다=to clean|운동하다=to exercise|여행하다=to travel|노래하다=to sing|춤추다=to dance|생각하다=to think|믿다=to believe|잊다=to forget|기억하다=to remember|느끼다=to feel|쉬다=to rest|일어나다=to get up|눕다=to lie down|들어가다=to go in|나가다=to go out|돌아가다=to go back|오르다=to climb|바꾸다=to change|고르다=to choose|숨다=to hide|날다=to fly|수영하다=to swim|마치다=to finish|주무시다=to sleep (honorific)|드시다=to eat (honorific)|세우다=to stop; to build|빨다=to wash (clothes)|키우다=to raise|태우다=to burn; to give a ride|모으다=to collect|나누다=to share|다니다=to attend|지나다=to pass|건너다=to cross|가지다=to have`;
+  const ADJS_RAW = `크다=big|작다=small|많다=many, a lot|적다=few|좋다=good|나쁘다=bad|예쁘다=pretty|아름답다=beautiful|높다=high|낮다=low|길다=long|짧다=short|넓다=wide|좁다=narrow|덥다=hot (weather)|춥다=cold (weather)|뜨겁다=hot|차갑다=cold|따뜻하다=warm|시원하다=cool|맛있다=delicious|맛없다=not tasty|재미있다=fun|재미없다=boring|쉽다=easy|어렵다=difficult|빠르다=fast|느리다=slow|무겁다=heavy|가볍다=light|밝다=bright|어둡다=dark|깨끗하다=clean|더럽다=dirty|비싸다=expensive|싸다=cheap|기쁘다=glad|슬프다=sad|아프다=sick, painful|바쁘다=busy|조용하다=quiet|시끄럽다=noisy|친절하다=kind|행복하다=happy|귀엽다=cute|멋있다=cool, stylish|젊다=young|새롭다=new|같다=same|다르다=different|달다=sweet|짜다=salty|맵다=spicy|배고프다=hungry|피곤하다=tired|건강하다=healthy|똑똑하다=smart|부지런하다=diligent|게으르다=lazy|두껍다=thick|얇다=thin|멀다=far|가깝다=close, near|착하다=good-natured|무섭다=scary|즐겁다=joyful|외롭다=lonely|반갑다=glad to see|고맙다=thankful|미안하다=sorry|괜찮다=okay|편하다=comfortable|불편하다=uncomfortable|중요하다=important|유명하다=famous|복잡하다=complicated|간단하다=simple`;
+  [VERBS_RAW, ADJS_RAW].forEach(raw => raw.split('|').forEach(p => { const [w, m] = p.split('='); if (w && !MEANINGS[w]) MEANINGS[w] = m; }));
+
+  // ---------- 품사 (우리말샘) ----------
+  const POS_RAW = (typeof HT_POS !== 'undefined') ? HT_POS
+    : (typeof require !== 'undefined' ? (() => { try { return require('./pos.js'); } catch (e) { return { V: '', A: '', O: '' }; } })() : { V: '', A: '', O: '' });
+  let POS = null;
+  // 품사: 'V' 동사, 'A' 형용사, 'O' 부사·관형사·감탄사, 'N' 명사(그 밖의 모든 단어)
+  function posOf(w) {
+    if (!POS) {
+      POS = new Map();
+      [['V', POS_RAW.V], ['A', POS_RAW.A], ['O', POS_RAW.O]].forEach(([t, s]) => s.split(' ').forEach(x => { if (x && !POS.has(x)) POS.set(x, t); }));
+      VERBS_RAW.split('|').forEach(p => POS.set(p.split('=')[0], 'V'));
+      ADJS_RAW.split('|').forEach(p => POS.set(p.split('=')[0], 'A'));
+    }
+    return POS.get(w) || 'N';
+  }
+
   // ---------- 사전 ----------
   function makeEntry(w) {
     const syl = [...w].map(ch => ({ ch, jamo: decompose(ch) }));
     const flat = [], startAt = {};
     syl.forEach((s, k) => { startAt[flat.length] = k; s.jamo.forEach(j => flat.push({ j, k })); });
-    return { w, m: meaningOf(w), syl, flat, startAt };
+    const raws = [...w].map(rawSyl);
+    return {
+      w, m: meaningOf(w), syl, flat, startAt,
+      get pos() { return posOf(w); },
+      batchim: raws.some(r => r && r.jong),                       // 받침이 있는 글자가 있음
+      double: raws.some(r => r && /[ㄲㄸㅃㅆㅉ]/.test(r.cho + r.jong)), // 쌍자음이 있음
+      compound: raws.some(r => r && JONG_SOUND[r.jong])              // 겹받침이 있음
+    };
   }
   // 컴퓨터가 쓰는 단어: 자주 쓰는 명사 + 학습용 기본 단어
   const commonWords = new Set(WORDS.common.split(' ').filter(Boolean));
@@ -231,16 +269,26 @@
     for (let i = a.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [a[i], a[r]] = [a[r], a[i]]; }
     return a;
   }
-  function makeTiles() {
+  function makeTiles(jokers, extra) {
     const tiles = []; let id = 1;
     GROUPS.forEach((g, i) => { for (let n = 0; n < GROUP_COUNT[i]; n++) tiles.push({ id: id++, j: pickFace(g) }); });
-    for (let n = 0; n < JOKERS; n++) tiles.push({ id: id++, j: JOKER });
+    for (const j in (extra || {})) for (let n = 0; n < extra[j]; n++) tiles.push({ id: id++, j }); // 레벨 보너스 타일
+    for (let n = 0; n < jokers; n++) tiles.push({ id: id++, j: JOKER });
     return tiles;
   }
 
+  // 레벨 옵션 기본값 (자유 모드)
+  // allow(e): 이 레벨에서 낼 수 있는 단어인지, anchors: 바닥 글자에 이어 붙이기, rotation: 타일 회전,
+  // jokers: 조커 수, aiMaxWords: 컴퓨터가 한 차례에 내는 최대 단어 수,
+  // extra: 더 넣을 타일 {자모: 장수}, bagSize: 나눠 준 뒤 주머니에 남길 최대 장수 (짧은 게임용)
+  const DEFAULT_OPTS = { allow: null, anchors: true, rotation: true, jokers: JOKERS, aiMaxWords: 99, extra: null, bagSize: 0 };
+  const optsOf = s => s.opts || DEFAULT_OPTS;
+  const allowed = (s, e) => !optsOf(s).allow || optsOf(s).allow(e);
+
   // ---------- 게임 상태 ----------
-  function newGame(names, aiFlags) {
-    const bag = shuffle(makeTiles());
+  function newGame(names, aiFlags, opts) {
+    opts = Object.assign({}, DEFAULT_OPTS, opts || {});
+    const bag = shuffle(makeTiles(opts.jokers, opts.extra));
     // 시작 타일도 실제 모음·자음 비율대로 (12장 → 모음 5장 · 자음 7장, 조커는 아무 쪽으로나 셈)
     const deal = () => {
       const hand = []; let v = 0, c = 0;
@@ -255,7 +303,8 @@
       return hand;
     };
     const players = names.map((name, i) => ({ name, isAI: !!aiFlags[i], hand: deal() }));
-    const s = { bag, players, cells: {}, words: [], turn: 0, placedThisTurn: 0, passes: 0, over: false, winners: null, loser: null, nextId: 1, snapshot: null };
+    if (opts.bagSize && bag.length > opts.bagSize) bag.splice(0, bag.length - opts.bagSize);
+    const s = { bag, players, cells: {}, words: [], turn: 0, placedThisTurn: 0, passes: 0, over: false, winners: null, loser: null, nextId: 1, snapshot: null, opts };
     beginTurn(s);
     return s;
   }
@@ -351,13 +400,16 @@
       for (let i = 0; i < pat.length; i++) if (pat[i] !== '?' && pat[i] !== k[i]) return false;
       return true;
     }).map(([w]) => w);
-    const out = [];
+    if (!optsOf(s).anchors && tokens.some(t => t.type === 'anchor')) return [];
+    const out = [], rejected = [];
     for (const w of words) {
       const e = getEntry(w), a = matchEntry(tokens, e);
-      if (a && placementFor(s, a, e)) out.push(e);
+      if (a && placementFor(s, a, e)) (allowed(s, e) ? out : rejected).push(e);
       if (out.length >= 12) break;
     }
-    return out.sort((a, b) => (commonWords.has(b.w) - commonWords.has(a.w)) || (!!b.m - !!a.m));
+    out.sort((a, b) => (commonWords.has(b.w) - commonWords.has(a.w)) || (!!b.m - !!a.m));
+    out.rejected = rejected; // 사전에는 있지만 이 레벨 조건에 맞지 않는 단어
+    return out;
   }
   // 조합칸이 단어가 아닐 때, 앞뒤 연결 문제인지(자리 없음) 사전 문제인지 구분
   function whyNot(s, tokens) {
@@ -373,6 +425,8 @@
     const p = s.players[s.turn];
     const assign = matchEntry(tokens, e);
     if (!assign) return { ok: false, msg: '단어와 타일이 맞지 않아요.' };
+    if (!allowed(s, e)) return { ok: false, msg: '이 레벨에서는 낼 수 없는 단어예요.' };
+    if (!optsOf(s).anchors && assign.some(a => a.kind === 'anchor')) return { ok: false, msg: '이 레벨에서는 바닥 글자에 이어 붙일 수 없어요.' };
     const ids = tokens.filter(t => t.type === 'tile').map(t => t.tile.id);
     if (new Set(ids).size !== ids.length || !ids.every(id => p.hand.some(t => t.id === id)))
       return { ok: false, msg: '손에 없는 타일이 있어요.' };
@@ -388,7 +442,12 @@
       s.cells[k] = { ch: sy.ch, parts, owner: s.turn, h: null, v: null, [prop]: id };
     });
     p.hand = p.hand.filter(t => !ids.includes(t.id));
-    const word = { id, text: e.w, meaning: e.m, owner: s.turn, x: pl.x, y: pl.y, dir: pl.dir, anchorCh: pl.anchorK >= 0 ? e.syl[pl.anchorK].ch : null };
+    const word = {
+      id, text: e.w, meaning: e.m, owner: s.turn, x: pl.x, y: pl.y, dir: pl.dir, anchorCh: pl.anchorK >= 0 ? e.syl[pl.anchorK].ch : null,
+      // 미션 판정용 정보
+      pos: e.pos, len: e.syl.length, double: e.double, compound: e.compound, batchim: e.batchim,
+      joker: assign.some(a => a.kind === 'tile' && a.tile.j === JOKER)
+    };
     s.words.push(word);
     s.placedThisTurn += ids.length;
     return { ok: true, word, used: ids.length };
@@ -413,7 +472,7 @@
   // 손에 든 타일 회전 (모음: 시계 방향 90°, 자음: 쌍자음과 전환)
   function rotateTile(s, tileId) {
     const t = s.players[s.turn].hand.find(x => x.id === tileId);
-    if (!t || !ROT[t.j]) return { ok: false };
+    if (!t || !ROT[t.j] || !optsOf(s).rotation) return { ok: false };
     t.j = ROT[t.j];
     return { ok: true, j: t.j };
   }
@@ -445,17 +504,31 @@
 
   // 손 타일로 만들 수 있는 가장 좋은 단어 (컴퓨터 & 힌트용, 자주 쓰는 단어에서만 찾음)
   // 회전으로 바뀌는 타일은 같은 묶음으로 보고, 필요한 모양(face)을 함께 돌려줌
+  // 레벨에 맞는 컴퓨터 단어 목록과 글자 색인 (레벨 옵션 객체에 캐시)
+  function aiVocab(s) {
+    const o = optsOf(s);
+    if (!o.allow) return { list: COMMON, index: SYL_INDEX };
+    if (!o._vocab) {
+      const list = COMMON.filter(e => o.allow(e)), index = {};
+      list.forEach(e => e.syl.forEach((x, k) => (index[x.ch] = index[x.ch] || []).push({ e, k })));
+      o._vocab = { list, index };
+    }
+    return o._vocab;
+  }
   function findBestPlay(s, pi) {
     const hand = s.players[pi].hand;
+    const o = optsOf(s), V = aiVocab(s);
+    // 회전이 켜져 있으면 회전 묶음 단위로, 꺼져 있으면 정확한 모양 단위로 셈
+    const keyOf = j => (o.rotation ? GROUP_OF[j] : j);
     const byG = {}, jokers = [];
-    hand.forEach(t => (t.j === JOKER ? jokers.push(t) : (byG[GROUP_OF[t.j]] = byG[GROUP_OF[t.j]] || []).push(t)));
+    hand.forEach(t => (t.j === JOKER ? jokers.push(t) : (byG[keyOf(t.j)] = byG[keyOf(t.j)] || []).push(t)));
     let best = null;
     const tryEntry = (e, anchorK, anchorRef) => {
       const need = {}; let n = 0;
       for (const f of e.flat) {
         if (f.k === anchorK) continue;
-        const g = GROUP_OF[f.j];
-        if (g === undefined) return;
+        if (GROUP_OF[f.j] === undefined) return;
+        const g = keyOf(f.j);
         need[g] = (need[g] || 0) + 1; n++;
       }
       let def = 0;
@@ -467,19 +540,19 @@
       e.syl.forEach((x, k) => {
         if (k === anchorK) { tokens.push(Object.assign({ type: 'anchor' }, anchorRef)); return; }
         for (const j of x.jamo) {
-          const g = GROUP_OF[j], arr = byG[g], u = used[g] || 0;
+          const g = keyOf(j), arr = byG[g], u = used[g] || 0;
           if (arr && u < arr.length) { tokens.push({ type: 'tile', tile: arr[u], face: j }); used[g] = u + 1; }
           else tokens.push({ type: 'tile', tile: jokers[ju++] });
         }
       });
       best = { score, entry: e, tokens, n, anchorCh: anchorRef ? anchorRef.ch : null };
     };
-    COMMON.forEach(e => tryEntry(e, -1, null));
-    for (const k in s.cells) {
+    V.list.forEach(e => tryEntry(e, -1, null));
+    if (o.anchors) for (const k in s.cells) {
       const c = s.cells[k], dir = anchorDir(c);
       if (!dir) continue;
       const [cx, cy] = parseKey(k);
-      (SYL_INDEX[c.ch] || []).forEach(({ e, k: ak }) => {
+      (V.index[c.ch] || []).forEach(({ e, k: ak }) => {
         const x = dir === 'H' ? cx - ak : cx, y = dir === 'V' ? cy - ak : cy;
         if (fits(s, x, y, dir, e.syl.length, ak)) tryEntry(e, ak, { key: k, ch: c.ch });
       });
@@ -496,7 +569,7 @@
         if (r.ok) msgs.push(`${name}: '${r.ch}'의 조커를 '${r.j}' 타일로 바꾸고 조커를 가져갔어요.`);
       }
     });
-    for (;;) {
+    for (let made = 0; made < optsOf(s).aiMaxWords; made++) {
       const b = findBestPlay(s, s.turn);
       if (!b) break;
       b.tokens.forEach(t => { if (t.face) t.tile.j = t.face; }); // 필요한 모양으로 회전
@@ -516,7 +589,7 @@
     CONS, VOWS, JOKER, HAND_SIZE, MAX_HAND, DIST, COMMON, ROT, GROUPS,
     decompose, compose, composeDetail, pronunciationTip, jamoKey, isV, isC, parseKey, anchorDir, meaningOf, baseOf,
     newGame, beginTurn, undoTurn, matchEntry, findCandidates, whyNot, placeWord, swapJoker, rotateTile, endTurn,
-    findBestPlay, aiTakeTurn, addCustomWord, warmup: () => { ensureIndex(); stdPron(''); }, dictSize: () => (ensureIndex(), [...KEYMAP.values()].reduce((a, b) => a + b.length, 0))
+    findBestPlay, aiTakeTurn, addCustomWord, posOf, exampleOf, DEFAULT_OPTS, warmup: () => { ensureIndex(); stdPron(''); }, dictSize: () => (ensureIndex(), [...KEYMAP.values()].reduce((a, b) => a + b.length, 0))
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HangulTile = api;

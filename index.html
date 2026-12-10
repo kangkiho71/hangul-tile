@@ -9,12 +9,14 @@
   --bg:#f6f3ec; --panel:#fffdf8; --ink:#2b2a28; --muted:#7a7468; --line:#e3ddd0;
   --tile:#fffaf0; --tile-edge:#d9cfb8; --cons:#1f5fae; --vow:#c23b3b; --joker:#e0457b;
   --me:#2e8b57; --ai:#7b4bb7; --accent:#e07a2f; --ok:#2e8b57; --bad:#c23b3b; --grid:#ece6d8;
+  --sea:#d7e8f2; --land:#efe6cf; --land2:#e4ddc9; --coast:#b9a983; --lock:#a39d91;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#1d1c1a; --panel:#272522; --ink:#eeeae2; --muted:#a39d91; --line:#3a3732;
     --tile:#33302b; --tile-edge:#4a463f; --cons:#6aa8f0; --vow:#f07a7a; --joker:#ff6b9a;
     --me:#5cc48a; --ai:#b08ae6; --accent:#f0954f; --grid:#2c2a26;
+    --sea:#1b2a33; --land:#3a362e; --land2:#302d27; --coast:#5e5646; --lock:#6d675c;
   }
 }
 *{box-sizing:border-box}
@@ -54,6 +56,8 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
 .cgroup{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .ibtn{padding:6px 10px}
 .meanbox{font-size:15px;padding:5px 10px;border-radius:8px;background:var(--grid)}
+.exbox{color:var(--ink);margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--grid);border-left:4px solid var(--me);font-size:15px;line-height:1.6}
+.exbox .k{font-size:12px;color:var(--muted)} .exbox b{color:var(--accent)} .exbox .en{font-size:13px;color:var(--muted)}
 .sides{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px}
 .sides .l{color:var(--me)} .sides .r{color:var(--ai)}
 .wchip{cursor:pointer}
@@ -88,17 +92,90 @@ dialog{max-width:580px;border:1px solid var(--line);border-radius:14px;backgroun
 dialog::backdrop{background:rgba(0,0,0,.4)}
 dialog h2{margin-top:0}
 .dist{font-size:13px;color:var(--muted)}
+/* ---- 지도 ---- */
+.mapbox{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px;margin-top:12px}
+#map{display:block;width:100%;max-width:560px;margin:0 auto;height:auto}
+#map .sea{fill:var(--sea)} #map .land{fill:var(--land);stroke:var(--coast);stroke-width:2;stroke-linejoin:round}
+#map .north{fill:var(--land2)}
+#map .dmz{stroke:var(--muted);stroke-width:2;stroke-dasharray:6 5;fill:none}
+#map .route{fill:none;stroke:var(--muted);stroke-width:3;stroke-dasharray:2 7;stroke-linecap:round}
+#map .route.done{stroke:var(--accent);stroke-dasharray:none;opacity:.8}
+#map .mk{cursor:pointer}
+#map .mk circle.dot{stroke:#fff;stroke-width:3}
+#map .mk.lock circle.dot{fill:var(--lock)} #map .mk.open circle.dot{fill:var(--accent)} #map .mk.clear circle.dot{fill:var(--me)} #map .mk.soon circle.dot{fill:var(--lock);opacity:.6}
+#map .mk.sel circle.ring{stroke:var(--accent);stroke-width:3;fill:none}
+#map .mk text{font-size:28px;font-weight:700;fill:var(--ink);paint-order:stroke;stroke:var(--panel);stroke-width:5px}
+#map .mk text.num{fill:#fff;stroke:none;font-size:20px}
+#map .mk text.stars{font-size:22px;fill:#e0a400}
+#map .small{font-size:20px;fill:var(--muted)}
+.lvcard{display:flex;gap:12px;align-items:flex-start}
+.lvcard .emo{font-size:44px;line-height:1}
+.lvcard h2{margin:0;font-size:22px} .lvcard h2 small{font-size:14px;color:var(--muted);font-weight:400}
+.lvcard p{margin:4px 0;font-size:14px}
+.stars{color:#e0a400;letter-spacing:2px}
+.stars .off{color:var(--line)}
+.legend{font-size:13px;color:var(--muted);margin-top:8px;line-height:1.7}
+.lvbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.lvbar b{font-size:16px}
+.chip{padding:3px 10px;border-radius:99px;background:var(--grid);font-size:13px}
+.chip.done{background:var(--me);color:#fff}
+.postcard{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0;background:var(--grid)}
+.postcard h3{margin:0 0 4px} .postcard p{margin:4px 0;font-size:14px}
+.bigstars{font-size:40px;text-align:center;letter-spacing:6px;color:#e0a400}
+.bigstars .off{color:var(--line)}
+.reslist{list-style:none;padding:0;margin:6px 0;font-size:14px} .reslist li{margin:3px 0}
+/* ---- 도시 소개 연출 ---- */
+#intro{position:fixed;inset:0;z-index:50;background:#0f1720;color:#fff;display:none;overflow:hidden}
+#intro.on{display:block}
+#intro .skip{position:absolute;top:14px;right:14px;z-index:5;background:rgba(0,0,0,.45);color:#fff;border-color:rgba(255,255,255,.4)}
+#intro .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--accent);z-index:5}
+#intro .scene{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .6s}
+#intro .scene.show{opacity:1}
+#intro svg{width:min(92vw,560px);height:auto;max-height:62vh}
+#intro svg .sea{fill:#1b2a33} #intro svg .land{fill:#3a362e;stroke:#5e5646;stroke-width:2}
+#intro svg .path0{stroke:rgba(255,255,255,.35);stroke-width:4;stroke-dasharray:3 9;fill:none;stroke-linecap:round}
+#intro svg .path1{stroke:var(--accent);stroke-width:5;fill:none;stroke-linecap:round}
+#intro svg .city{fill:#fff} #intro svg .cname{font-size:30px;font-weight:700;fill:#fff;paint-order:stroke;stroke:#0f1720;stroke-width:6px}
+#intro svg .veh{font-size:54px}
+#intro .cap{font-size:26px;font-weight:700;margin-top:12px;text-align:center;padding:0 16px}
+#intro .cap small{display:block;font-size:16px;font-weight:400;opacity:.8;margin-top:4px}
+#intro .slide{position:absolute;inset:0;overflow:hidden}
+#intro .kb{position:absolute;inset:-6%;display:flex;align-items:center;justify-content:center;animation:kb 3.4s ease-out forwards}
+#intro .kb .emo{font-size:min(38vw,220px);filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+#intro .kb .deco{position:absolute;top:18%;font-size:min(12vw,64px);opacity:.85} #intro .kb .d1{left:14%} #intro .kb .d2{right:14%;top:26%}
+@keyframes kb{from{transform:scale(1) translateY(10px)}to{transform:scale(1.14) translateY(-6px)}}
+#intro .ilabel{position:absolute;left:0;right:0;bottom:9%;text-align:center;padding:0 16px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+#intro .ilabel .ko{font-size:min(11vw,52px);font-weight:800;letter-spacing:2px}
+#intro .ilabel .en{font-size:16px;margin-top:6px;opacity:.95}
+#intro .ilabel .num{font-size:13px;opacity:.8;margin-bottom:6px}
+#intro .city-title{position:absolute;top:8%;left:0;right:0;text-align:center;font-size:18px;font-weight:700;text-shadow:0 2px 6px rgba(0,0,0,.5)}
 @media (max-width:520px){ .tile{width:38px;height:46px;font-size:22px;margin:2px} .cell{width:34px;height:34px} .cell.on{font-size:19px} }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="mapView">
   <header>
-    <h1>한글 타일</h1><small>자모를 모아 단어를 만들어요</small>
+    <h1>한글 타일 여행</h1><small>제주에서 서울까지, 단어로 떠나는 한반도 여행</small>
+    <span class="sp"></span>
+    <button id="rulesBtn2">규칙</button>
+  </header>
+  <div class="mapbox"><svg id="map" role="img" aria-label="한반도 레벨 지도"></svg></div>
+  <div class="panel" id="lvcard"></div>
+  <div class="panel">
+    <div class="row"><button id="freeBtn">🎲 자유 모드</button><span style="font-size:13px;color:var(--muted)">모든 단어 · 모든 규칙으로 자유롭게 한 판</span></div>
+    <div class="legend">★ 컴퓨터 이기기 · ★★ 미션 성공 · ★★★ 힌트 없이 성공<br>도시를 깨면(★ 1개 이상) 다음 도시가 열려요.</div>
+  </div>
+</div>
+
+<div class="wrap" id="gameView" style="display:none">
+  <header>
+    <button id="mapBtn">🗺 지도</button>
+    <h1 id="gameTitle">한글 타일</h1>
     <span class="sp"></span>
     <button id="rulesBtn">규칙</button>
-    <button id="newBtn">새 게임</button>
+    <button id="newBtn">다시 하기</button>
   </header>
+  <div class="panel lvbar" id="lvbar" style="display:none"></div>
 
   <div class="panel status" id="status"></div>
 
@@ -164,10 +241,16 @@ dialog h2{margin-top:0}
   <form method="dialog"><button class="primary">알겠어요</button></form>
 </dialog>
 
+<div id="intro"><button class="skip" id="skipBtn">건너뛰기 ▶</button><div class="bar" id="introBar"></div><div id="introStage"></div></div>
+
+<dialog id="resultDlg"><div id="resultBody"></div></dialog>
+
 <script src="words.js"></script>
 <script src="meanings.js"></script>
 <script src="pron.js"></script>
+<script src="pos.js"></script>
 <script src="game.js"></script>
+<script src="levels.js"></script>
 <script>
 (function(){
   const G = window.HangulTile;
@@ -215,12 +298,173 @@ dialog h2{margin-top:0}
     speechSynthesis.speak(u);
   }
 
-  function start(){
-    S = G.newGame(['나','컴퓨터'], [false, true]);
-    input = []; logs = []; busy = false;
-    addLog(`게임 시작! 타일 ${G.HAND_SIZE}장을 받았어요. 손 타일이 ${G.MAX_HAND}장을 넘으면 패배!`);
+  // ---------- 레벨 진행 (이 기기에 저장) ----------
+  const LEVELS = window.HT_LEVELS || [];
+  const PROG = 'hangul-tile-progress';
+  let progress = {};
+  try { progress = JSON.parse(localStorage.getItem(PROG) || '{}') || {}; } catch (e) { progress = {}; }
+  const saveProg = () => { try { localStorage.setItem(PROG, JSON.stringify(progress)); } catch (e) {} };
+  const starsOf = L => progress[L.id] || 0;
+  const unlocked = i => !LEVELS[i].soon && (i === 0 || starsOf(LEVELS[i - 1]) > 0);
+  let LV = null, hintUsed = false, resultShown = false, selIdx = 0;
+  const starHTML = (n, max = 3) => '<span class="stars">' + '★'.repeat(n) + `<span class="off">${'★'.repeat(max - n)}</span></span>`;
+  const opt = () => S.opts || G.DEFAULT_OPTS;
+
+  function showView(v){
+    $('mapView').style.display = v === 'map' ? '' : 'none';
+    $('gameView').style.display = v === 'game' ? '' : 'none';
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- 한반도 지도 ----------
+  const PX = lon => (lon - 124) * 100, PY = lat => (43.2 - lat) * 125;
+  const pt = ([lat, lon]) => `${PX(lon).toFixed(1)},${PY(lat).toFixed(1)}`;
+  const COAST = [[40.6,124.2],[40.6,129.0],[40.2,128.6],[39.9,127.8],[39.6,127.6],[39.2,127.45],[38.9,127.8],[38.6,128.3],[38.2,128.6],
+    [37.8,128.9],[37.5,129.1],[37.0,129.4],[36.5,129.43],[36.0,129.57],[35.5,129.4],[35.1,129.1],[35.0,128.8],[34.85,128.4],[34.75,127.9],
+    [34.6,127.6],[34.45,127.3],[34.35,126.9],[34.3,126.6],[34.5,126.3],[34.9,126.4],[35.3,126.45],[35.6,126.5],[36.0,126.6],[36.4,126.5],
+    [36.8,126.2],[37.0,126.8],[37.2,126.6],[37.5,126.6],[37.75,126.15],[38.0,125.0],[38.1,124.7],[38.5,125.2],[38.8,125.1],[39.2,125.4],[39.6,125.1],[39.8,124.6]];
+  function renderMap(){
+    const svg = $('map');
+    svg.setAttribute('viewBox', '110 470 700 800');
+    let h = `<rect class="sea" x="110" y="470" width="700" height="800"/>`;
+    h += `<polygon class="land" points="${COAST.map(pt).join(' ')}"/>`;
+    h += `<ellipse class="land" cx="${PX(126.55)}" cy="${PY(33.38)}" rx="40" ry="22"/>`;
+    h += `<circle class="land" cx="${PX(130.87)}" cy="${PY(37.5)}" r="7"/>`;
+    h += `<circle class="land" cx="${PX(131.87)}" cy="${PY(37.24)}" r="3.5"/><text class="small" x="${PX(131.87)}" y="${PY(37.24) + 22}" text-anchor="middle">독도</text>`;
+    h += `<polyline class="dmz" points="${[[37.75,126.2],[37.95,126.7],[38.3,127.2],[38.3,127.8],[38.6,128.35]].map(pt).join(' ')}"/>`;
+    h += `<text class="small" x="${PX(125.2)}" y="${PY(36.0)}">서해</text><text class="small" x="${PX(130.0)}" y="${PY(36.3)}">동해</text><text class="small" x="${PX(127.6)}" y="${PY(33.75)}">남해</text>`;
+    // 여행 경로
+    for (let i = 1; i < LEVELS.length; i++) {
+      const a = LEVELS[i - 1], b = LEVELS[i];
+      h += `<line class="route${starsOf(a) ? ' done' : ''}" x1="${PX(a.mlon || a.lon)}" y1="${PY(a.lat)}" x2="${PX(b.mlon || b.lon)}" y2="${PY(b.lat)}"/>`;
+    }
+    LEVELS.forEach((L, i) => {
+      const x = PX(L.mlon || L.lon), y = PY(L.lat), st = L.soon ? 'soon' : (starsOf(L) ? 'clear' : (unlocked(i) ? 'open' : 'lock'));
+      const left = ['incheon', 'mokpo', 'daejeon'].includes(L.id);
+      h += `<g class="mk ${st}${i === selIdx ? ' sel' : ''}" data-i="${i}">`;
+      h += `<circle class="ring" cx="${x}" cy="${y}" r="27"/><circle class="dot" cx="${x}" cy="${y}" r="20"/>`;
+      h += `<text class="num" x="${x}" y="${y + 7}" text-anchor="middle">${st === 'lock' || st === 'soon' ? '🔒' : i + 1}</text>`;
+      h += `<text x="${left ? x - 30 : x + 30}" y="${y + 9}" text-anchor="${left ? 'end' : 'start'}">${L.name}</text>`;
+      if (starsOf(L)) h += `<text class="stars" x="${x}" y="${y + 46}" text-anchor="middle">${'★'.repeat(starsOf(L))}</text>`;
+      h += `</g>`;
+    });
+    svg.innerHTML = h;
+    svg.querySelectorAll('.mk').forEach(g => g.onclick = () => { selIdx = +g.dataset.i; renderMap(); });
+    renderCard();
+  }
+  function renderCard(){
+    const L = LEVELS[selIdx], c = $('lvcard'), open = unlocked(selIdx);
+    c.innerHTML = '';
+    const box = el('div', {class:'lvcard'});
+    box.append(el('div', {class:'emo'}, L.card.emoji));
+    const info = el('div');
+    const h2 = el('h2'); h2.innerHTML = `${L.soon ? '' : 'Level ' + (selIdx + 1) + ' · '}${L.name} <small>${L.en}</small>`;
+    info.append(h2);
+    const p1 = el('p'); p1.innerHTML = `📏 <b>${L.rule}</b> <span style="color:var(--muted)">(${L.ruleEn})</span>`; info.append(p1);
+    if (L.mission) { const p2 = el('p'); p2.innerHTML = `🎯 미션: ${L.mission.text} · 최고 기록 ${starHTML(starsOf(L))}`; info.append(p2); }
+    info.append(el('p', {style:'color:var(--muted)'}, L.card.text));
+    const row = el('div', {class:'row', style:'margin-top:8px'});
+    const go = el('button', {class:'primary', on: () => enterLevel(L)}, L.soon ? '준비 중이에요' : (open ? `${L.name}(으)로 출발!` : `🔒 ${LEVELS[selIdx - 1].name}을(를) 먼저 깨세요`));
+    go.disabled = !open;
+    row.append(go);
+    info.append(row);
+    box.append(info);
+    c.append(box);
+  }
+
+  // ---------- 도시 소개 연출: 이동 장면(약 3초) + 관광지 3곳(약 8초) ----------
+  let introTimers = [], introRAF = 0, introDone = null;
+  function stopIntro(){
+    introTimers.forEach(clearTimeout); introTimers = []; cancelAnimationFrame(introRAF);
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    $('intro').classList.remove('on'); $('introStage').innerHTML = '';
+    const d = introDone; introDone = null; if (d) d();
+  }
+  function enterLevel(L){
+    if (!L.spots) return start(L);
+    playIntro(L, () => start(L));
+  }
+  function playIntro(L, done){
+    const i = LEVELS.indexOf(L), prev = LEVELS[i - 1], tr = L.travel;
+    const from = prev ? { name: prev.name, lat: prev.lat, lon: prev.mlon || prev.lon } : { name: tr.from, lat: tr.flat, lon: tr.flon };
+    const to = { name: L.name, lat: L.lat, lon: L.mlon || L.lon };
+    const T_TRAVEL = 3200, T_SLIDE = 2900, total = T_TRAVEL + T_SLIDE * L.spots.length;
+    introDone = done;
+    const stage = $('introStage'); stage.innerHTML = '';
+    $('intro').classList.add('on');
+    const bar = $('introBar'); bar.style.transition = 'none'; bar.style.width = '0';
+    requestAnimationFrame(() => { bar.style.transition = `width ${total}ms linear`; bar.style.width = '100%'; });
+    const later = (ms, f) => introTimers.push(setTimeout(f, ms));
+
+    // 1) 이동 장면: 두 도시가 보이게 지도를 확대하고, 탈것이 경로를 따라 이동
+    const x1 = PX(from.lon), y1 = PY(from.lat), x2 = PX(to.lon), y2 = PY(to.lat);
+    const pad = 230, minX = Math.min(x1, x2) - pad, maxX = Math.max(x1, x2) + pad, minY = Math.min(y1, y2) - pad, maxY = Math.max(y1, y2) + pad;
+    let w = maxX - minX, h = maxY - minY; const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    if (w / h < 1.25) w = h * 1.25; else h = w / 1.25;
+    // 경로: 살짝 휜 곡선 (배·비행기 느낌)
+    const mx = (x1 + x2) / 2 - (y2 - y1) * 0.18, my = (y1 + y2) / 2 + (x2 - x1) * 0.18;
+    const d = `M${x1},${y1} Q${mx},${my} ${x2},${y2}`;
+    const sc = el('div', {class:'scene'});
+    sc.innerHTML = `<svg viewBox="${cx - w / 2} ${cy - h / 2} ${w} ${h}">
+      <rect class="sea" x="${cx - w / 2}" y="${cy - h / 2}" width="${w}" height="${h}"/>
+      <polygon class="land" points="${COAST.map(pt).join(' ')}"/>
+      <ellipse class="land" cx="${PX(126.55)}" cy="${PY(33.38)}" rx="40" ry="22"/><circle class="land" cx="${PX(130.87)}" cy="${PY(37.5)}" r="7"/>
+      <path class="path0" d="${d}"/><path class="path1" id="ipath" d="${d}"/>
+      <circle class="city" cx="${x1}" cy="${y1}" r="10"/><circle class="city" cx="${x2}" cy="${y2}" r="10"/>
+      <text class="cname" x="${x1 + 22}" y="${y1 + 10}" text-anchor="start">${from.name}</text>
+      <text class="cname" x="${x2 + 22}" y="${y2 + 10}" text-anchor="start">${to.name}</text>
+      <text class="veh" id="iveh" text-anchor="middle" dominant-baseline="middle">${tr.v}</text></svg>
+      <div class="cap">${from.name} → ${to.name}<small>${tr.v} ${tr.ko} = ${tr.en}</small></div>`;
+    stage.append(sc);
+    requestAnimationFrame(() => sc.classList.add('show'));
+    const path = sc.querySelector('#ipath'), veh = sc.querySelector('#iveh'), len = path.getTotalLength();
+    path.style.strokeDasharray = len; path.style.strokeDashoffset = len;
+    const t0 = performance.now(), dur = T_TRAVEL - 700;
+    const step = now => {
+      const k = Math.min(1, Math.max(0, (now - t0 - 300) / dur)), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const p = path.getPointAtLength(len * e);
+      veh.setAttribute('x', p.x); veh.setAttribute('y', p.y);
+      path.style.strokeDashoffset = len * (1 - e);
+      if (k < 1) introRAF = requestAnimationFrame(step);
+    };
+    introRAF = requestAnimationFrame(step);
+    speak(`${from.name}에서 ${to.name}까지, ${tr.ko}`);
+
+    // 2) 관광지 슬라이드
+    L.spots.forEach((sp, n) => later(T_TRAVEL + n * T_SLIDE, () => {
+      const s = el('div', {class:'scene slide'});
+      s.style.background = `linear-gradient(180deg, ${sp.bg[0]}, ${sp.bg[1]})`;
+      s.innerHTML = `<div class="kb"><div class="deco d1">${sp.deco.split(' ')[0]}</div><div class="deco d2">${sp.deco.split(' ')[1] || ''}</div><div class="emo">${sp.emo}</div></div>
+        <div class="city-title">${L.card.emoji} ${L.name} · ${L.en}</div>
+        <div class="ilabel"><div class="num">${n + 1} / ${L.spots.length}</div><div class="ko">${sp.ko}</div><div class="en">${sp.en}</div></div>`;
+      stage.append(s);
+      requestAnimationFrame(() => requestAnimationFrame(() => s.classList.add('show')));
+      const old = [...stage.children].slice(0, -1); later(700, () => old.forEach(o => o.remove()));
+      speak(sp.ko);
+    }));
+    later(total, stopIntro);
+  }
+
+  // ---------- 게임 시작 ----------
+  function start(level){
+    if (level !== undefined) LV = level;
+    S = G.newGame(['나','컴퓨터'], [false, true], LV ? LV.opts : undefined);
+    input = []; logs = []; busy = false; hintUsed = false; resultShown = false;
+    $('gameTitle').textContent = LV ? `Level ${LEVELS.indexOf(LV) + 1} · ${LV.name}` : '자유 모드';
+    addLog(LV ? `${LV.name} 도착! ${LV.rule}. 미션: ${LV.mission.text}` : `게임 시작! 타일 ${G.HAND_SIZE}장을 받았어요. 손 타일이 ${G.MAX_HAND}장을 넘으면 패배!`);
     say('');
+    showView('game');
     render();
+  }
+  function renderLevelBar(){
+    const b = $('lvbar');
+    if (!LV) { b.style.display = 'none'; return; }
+    b.style.display = ''; b.innerHTML = '';
+    const mine = S.words.filter(w => w.owner === 0);
+    const [n, need] = LV.mission.prog(mine), done = LV.mission.check(mine);
+    const t = el('span'); t.innerHTML = `<b>📏 ${LV.rule}</b>`; b.append(t);
+    b.append(el('span', {class:'chip' + (done ? ' done' : '')}, `🎯 ${LV.mission.text} ${done ? '✓' : `(${Math.min(n, need)}/${need})`}`));
+    b.append(el('span', {class:'chip' + (hintUsed ? '' : ' done')}, hintUsed ? '💡 힌트 사용함' : '💡 힌트 없이 진행 중'));
   }
 
   let spinId = null; // 방금 회전한 타일 (애니메이션용)
@@ -228,7 +472,7 @@ dialog h2{margin-top:0}
     const e = el('span', {class: 'tile ' + cls(t.j) + (t.id === spinId ? ' spin' : '')});
     e.append(el('span', {class:'face'}, t.j));
     if (onClick) e.onclick = onClick;
-    if (canRotate && G.ROT[t.j]) {
+    if (canRotate && G.ROT[t.j] && opt().rotation) {
       const r = el('span', {class:'rot', title: G.isV(t.j) ? '시계 방향으로 회전' : '쌍자음으로 바꾸기'}, '↻');
       r.onclick = ev => {
         ev.stopPropagation();
@@ -242,6 +486,7 @@ dialog h2{margin-top:0}
   }
 
   function render(){
+    renderLevelBar();
     const st = $('status'); st.innerHTML = '';
     const turnTxt = S.over ? '게임 끝' : (S.turn === 0 ? '내 차례' : '컴퓨터 차례…');
     const t1 = el('span'); t1.innerHTML = `차례: <b>${turnTxt}</b>`; st.append(t1);
@@ -316,13 +561,14 @@ dialog h2{margin-top:0}
     S.words.forEach(w => {
       const c = el('span', {class:'wchip o' + w.owner, title:'눌러서 발음 듣기'}, '🔊 ' + w.text);
       if (w.meaning) c.append(el('i', null, ' · ' + w.meaning));
-      c.onclick = () => speak(w.text);
+      c.onclick = () => { speak(w.text); if (!S.over) { say(`${w.text}${w.meaning ? ' = ' + w.meaning : ''}`); showExample(w.text); } };
       wl.append(c);
     });
   }
 
   function clickCell(k, c, dir){
     if (!myTurn()) return;
+    if (!opt().anchors) return say('바닥 글자에 이어 붙이기는 다음 도시(목포)부터 할 수 있어요.', 'bad');
     if (!dir) return say('이 글자는 가로·세로 모두 이미 쓰였어요.', 'bad');
     if (input.some(t => t.type === 'anchor')) return say('한 단어에는 바닥 글자를 하나만 쓸 수 있어요.', 'bad');
     input.push({type:'anchor', key:k, ch:c.ch});
@@ -372,12 +618,16 @@ dialog h2{margin-top:0}
       cands.forEach(e => {
         const g = el('div', {class:'cgroup'});
         const box = el('span', {class:'meanbox', style:'display:none'}, e.m || '뜻 정보가 없어요');
+        const ex = exampleCard(e.w); if (ex) ex.style.display = 'none';
+        const toggle = n => { n.style.display = n.style.display === 'none' ? '' : 'none'; };
         g.append(
           el('button', {class:'cand', title:'바닥에 내려놓기', on: () => place(e)}, `${e.w} 내려놓기`),
           el('button', {class:'ibtn', title:'한국어 발음 듣기', on: () => speak(e.w)}, '🔊 듣기'),
-          el('button', {class:'ibtn', title:'영어 뜻 보기', on: () => { box.style.display = box.style.display === 'none' ? '' : 'none'; }}, '뜻'),
-          box);
+          el('button', {class:'ibtn', title:'영어 뜻 보기', on: () => toggle(box)}, '뜻'));
+        if (ex) g.append(el('button', {class:'ibtn', title:'예문 보기', on: () => toggle(ex)}, '💬 예문'));
+        g.append(box);
         pv.append(g);
+        if (ex) pv.append(ex);
         const tb = tipBox(e.w); if (tb) pv.append(tb);
       });
       return;
@@ -392,6 +642,12 @@ dialog h2{margin-top:0}
       return;
     }
     if (/^[가-힣]$/.test(word)) { pv.append(el('span', {style:'color:var(--muted)'}, '2글자 이상 단어만 낼 수 있어요 (예: 닭고기)')); return; }
+    // 사전에는 있지만 이 레벨 조건에 맞지 않는 단어
+    if (cands.rejected && cands.rejected.length) {
+      const e = cands.rejected[0];
+      pv.append(el('span', {style:'color:var(--bad)'}, `‘${e.w}’${e.m ? ' (' + e.m + ')' : ''}는 좋은 단어지만, 이 도시에서는 ${LV ? LV.rule : '낼 수 없어요'}`));
+      return;
+    }
     pv.append(el('span', {style:'color:var(--muted)'}, '사전에 없는 단어예요'));
     const hasJoker = input.some(t => t.type === 'tile' && t.tile.j === G.JOKER);
     if (!hasJoker && /^[가-힣]{2,}$/.test(word) && G.jamoKey(word) === js.map(x => G.decompose(x).join('')).join('')) {
@@ -401,6 +657,21 @@ dialog h2{margin-top:0}
       }}, `📖 ‘${word}’를 단어로 인정하기`));
     }
   }
+
+  // 예문 카드: 💬 생활 예문(영어 번역 포함) 또는 📖 우리말샘 사전 예문
+  function exampleCard(w){
+    const x = G.exampleOf(w);
+    if (!x) return null;
+    const d = el('div', {class:'exbox'});
+    d.append(el('div', {class:'k'}, x.daily ? '💬 이렇게 말해요 (생활 예문)' : '📖 사전 예문 (우리말샘)'));
+    const line = el('div');
+    x.ko.split(/(\{[^}]*\})/).forEach(p => line.append(p[0] === '{' ? el('b', null, p.slice(1, -1)) : document.createTextNode(p)));
+    line.append(' ', el('button', {class:'ibtn mini', title:'예문 듣기', on: () => speak(x.plain)}, '🔊'));
+    d.append(line);
+    if (x.en) d.append(el('div', {class:'en'}, x.en));
+    return d;
+  }
+  function showExample(w){ const c = exampleCard(w); if (c) $('msg').append(c); }
 
   function place(e){
     if (!myTurn()) return;
@@ -412,6 +683,7 @@ dialog h2{margin-top:0}
     const tip = G.pronunciationTip(r.word.text);
     say(`좋아요! ${r.word.text}${r.word.meaning ? ' = ' + r.word.meaning : ''}${tip ? ` · 발음 [${tip.pron}]` : ''}`, 'ok');
     render();
+    if (!S.over) showExample(r.word.text);
   }
 
   function endTurn(){
@@ -442,11 +714,54 @@ dialog h2{margin-top:0}
     if (S.loser !== null) txt = S.loser === 0 ? `타일이 ${G.MAX_HAND}장을 넘어 패배했어요.` : `🎉 컴퓨터 타일이 ${G.MAX_HAND}장을 넘었어요. 승리!`;
     const m = $('msg'); m.className = ''; m.innerHTML = '';
     m.append(el('div', {class:'over'}, `${txt}  (남은 타일: 나 ${me().hand.length}장 · 컴퓨터 ${S.players[1].hand.length}장)`));
+    if (LV && !resultShown) { resultShown = true; setTimeout(levelResult, 600); }
+  }
+
+  // 레벨 결과: 별 계산 · 저장 · 엽서
+  function levelResult(){
+    const w = S.winners || [];
+    const won = S.loser === 1 || (S.loser === null && w.length === 1 && w[0] === 0);
+    const mine = S.words.filter(x => x.owner === 0);
+    const mission = LV.mission.check(mine);
+    const stars = won ? 1 + (mission ? 1 : 0) + (mission && !hintUsed ? 1 : 0) : 0;
+    const i = LEVELS.indexOf(LV), wasLocked = LEVELS[i + 1] && !unlocked(i + 1);
+    if (stars > starsOf(LV)) { progress[LV.id] = stars; saveProg(); }
+    const next = LEVELS[i + 1], nextOpen = next && unlocked(i + 1);
+    const body = $('resultBody'); body.innerHTML = '';
+    body.append(el('h2', null, won ? `🎉 ${LV.name} 클리어!` : `${LV.name} — 다시 도전해 봐요`));
+    const bs = el('div', {class:'bigstars'}); bs.innerHTML = '★'.repeat(stars) + `<span class="off">${'★'.repeat(3 - stars)}</span>`; body.append(bs);
+    const ul = el('ul', {class:'reslist'});
+    ul.append(el('li', null, `${won ? '✅' : '❌'} 컴퓨터 이기기`));
+    ul.append(el('li', null, `${mission ? '✅' : '❌'} 미션: ${LV.mission.text}`));
+    ul.append(el('li', null, `${!hintUsed ? '✅' : '❌'} 힌트 없이`));
+    body.append(ul);
+    if (won) {
+      const pc = el('div', {class:'postcard'});
+      pc.append(el('h3', null, `${LV.card.emoji} 엽서 · ${LV.card.title}`));
+      pc.append(el('p', null, LV.card.text));
+      const ws = el('div', {class:'row'});
+      LV.card.words.forEach(x => ws.append(el('button', {class:'ibtn mini', on: () => speak(x)}, `🔊 ${x}${G.meaningOf(x) ? ' · ' + G.meaningOf(x) : ''}`)));
+      pc.append(ws);
+      body.append(pc);
+      if (wasLocked && nextOpen) body.append(el('p', null, `🔓 다음 도시 ‘${next.name}’이(가) 열렸어요!`));
+      else if (next && next.soon) body.append(el('p', null, `🚧 ‘${next.name}’ 레벨은 준비 중이에요.`));
+    }
+    const row = el('div', {class:'row'});
+    if (won && nextOpen) row.append(el('button', {class:'primary', on: () => { $('resultDlg').close(); enterLevel(next); }}, `${next.name}(으)로 →`));
+    row.append(el('button', {on: () => { $('resultDlg').close(); start(); }}, '다시 하기'));
+    row.append(el('button', {on: () => { $('resultDlg').close(); goMap(won && nextOpen ? i + 1 : i); }}, '🗺 지도'));
+    body.append(row);
+    $('resultDlg').showModal();
+  }
+  function goMap(i){
+    if (i !== undefined) selIdx = i;
+    showView('map');
+    renderMap();
   }
 
   $('placeBtn').onclick = () => {
     const c = G.findCandidates(S, input);
-    if (!c.length) return say('놓을 수 있는 단어가 아니에요. (2글자 이상 명사, 자리 확인)', 'bad');
+    if (!c.length) return say(LV ? `놓을 수 있는 단어가 아니에요. (${LV.rule})` : '놓을 수 있는 단어가 아니에요. (2글자 이상 단어, 자리 확인)', 'bad');
     place(c[0]);
   };
   $('clearBtn').onclick = () => { input = []; say(''); render(); };
@@ -454,6 +769,7 @@ dialog h2{margin-top:0}
   $('hintBtn').onclick = () => {
     if (!myTurn()) return;
     const b = G.findBestPlay(S, 0);
+    if (LV && !hintUsed) { hintUsed = true; renderLevelBar(); }
     if (!b) return say(`지금은 만들 수 있는 단어가 없어요. ${S.bag.length ? '타일을 1장 가져오세요.' : '패스하세요.'}`);
     const e = b.entry;
     let t = `힌트: ‘${e.w[0]}’로 시작하는 ${e.w.length}글자 단어`;
@@ -463,13 +779,21 @@ dialog h2{margin-top:0}
     say(t);
   };
   $('endBtn').onclick = endTurn;
-  $('newBtn').onclick = start;
-  $('rulesBtn').onclick = () => $('rules').showModal();
-  $('distText').textContent = '타일 구성 (회전 묶음별): ' + Object.entries(G.DIST).map(([j,n]) => `${[...j].join('/')} ${n}`).join(' · ') + ` · ♥ 4 (총 200장)`;
+  $('newBtn').onclick = () => start();
+  $('rulesBtn').onclick = $('rulesBtn2').onclick = () => $('rules').showModal();
+  $('mapBtn').onclick = () => goMap(LV ? LEVELS.indexOf(LV) : undefined);
+  $('freeBtn').onclick = () => start(null);
+  $('skipBtn').onclick = stopIntro;
+  $('distText').textContent = '타일 구성 (회전 묶음별, 자유 모드): ' + Object.entries(G.DIST).map(([j,n]) => `${[...j].join('/')} ${n}`).join(' · ') + ` · ♥ 4 (총 200장)`;
 
-  start();
+  // 처음엔 아직 안 깬 가장 앞의 도시를 선택
+  selIdx = Math.max(0, LEVELS.findIndex((L, i) => unlocked(i) && !starsOf(L)));
+  if (selIdx < 0 || LEVELS[selIdx].soon) selIdx = 0;
+  goMap();
   // 사전 색인을 미리 만들어 첫 타일 클릭이 느리지 않게
   setTimeout(() => G.warmup(), 300);
+  // 예문 데이터는 첫 화면이 뜬 뒤에 불러옴
+  setTimeout(() => { const sc = document.createElement('script'); sc.src = 'examples.js'; document.head.append(sc); }, 800);
 })();
 </script>
 </body>
