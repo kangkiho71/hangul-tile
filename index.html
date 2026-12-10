@@ -7,13 +7,13 @@
 <style>
 :root{
   --bg:#f6f3ec; --panel:#fffdf8; --ink:#2b2a28; --muted:#7a7468; --line:#e3ddd0;
-  --tile:#fffaf0; --tile-edge:#d9cfb8; --cons:#1f5fae; --vow:#c23b3b; --joker:#b8860b;
+  --tile:#fffaf0; --tile-edge:#d9cfb8; --cons:#1f5fae; --vow:#c23b3b; --joker:#e0457b;
   --me:#2e8b57; --ai:#7b4bb7; --accent:#e07a2f; --ok:#2e8b57; --bad:#c23b3b; --grid:#ece6d8;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --bg:#1d1c1a; --panel:#272522; --ink:#eeeae2; --muted:#a39d91; --line:#3a3732;
-    --tile:#33302b; --tile-edge:#4a463f; --cons:#6aa8f0; --vow:#f07a7a; --joker:#e0b84a;
+    --tile:#33302b; --tile-edge:#4a463f; --cons:#6aa8f0; --vow:#f07a7a; --joker:#ff6b9a;
     --me:#5cc48a; --ai:#b08ae6; --accent:#f0954f; --grid:#2c2a26;
   }
 }
@@ -57,6 +57,11 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
 .sides{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:4px}
 .sides .l{color:var(--me)} .sides .r{color:var(--ai)}
 .wchip{cursor:pointer}
+.merges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.merge{font-size:13px;padding:3px 9px;border-radius:99px;border:1px dashed var(--accent);color:var(--accent)}
+.tipbox{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--grid);border-left:4px solid var(--accent);font-size:14px;line-height:1.6}
+.tipbox b{margin-right:6px}
+.ibtn.mini{padding:2px 8px;font-size:13px}
 .addw{display:inline-block;margin:4px 6px 0 0;border-style:dashed}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .boardwrap{overflow:auto;max-height:62vh;padding:8px;background:var(--grid);border-radius:10px}
@@ -139,7 +144,7 @@ dialog h2{margin-top:0}
 <dialog id="rules">
   <h2>게임 규칙</h2>
   <ol>
-    <li>각자 타일 <b>12장</b>을 받아요. 전체 타일은 <b>200장</b> (조커 ★ 4장 포함). 자주 쓰이는 자모일수록 많이 들어 있어요.</li>
+    <li>각자 타일 <b>12장</b>을 받아요. 전체 타일은 <b>200장</b> (조커 ♥ 4장 포함). 실제 한국어에서 자주 쓰이는 자모일수록 많이 들어 있어요.</li>
     <li>내 차례에 손 타일로 <b>2글자 이상 단어</b>를 만들어 내려놓아요. 여러 개를 놓아도 돼요.</li>
     <li>바닥의 글자 하나를 지나가도록 새 단어를 놓을 수 있어요. <b>가로 단어의 글자에는 세로로, 세로 단어의 글자에는 가로로</b> 이어요.<br>
       예) 가로 <b>기억</b>의 ‘기’ → 아래로 <b>기차</b>, 또는 위로 <b>도자기</b> → 세로 도자기의 ‘도’ → 오른쪽으로 <b>도시락</b></li>
@@ -150,16 +155,18 @@ dialog h2{margin-top:0}
     <li>ㅘ·ㅢ·ㅟ 같은 겹모음은 두 장을 합쳐요. 예) ㅘ = ㅗ+ㅏ, ㅢ = ㅡ+ㅣ, ㅟ = ㅜ+ㅣ</li>
     <li>낼 단어가 없으면 <b>타일을 1장 가져오고</b> 차례를 넘겨요.</li>
     <li>손에 든 타일이 <b>25장을 넘으면 패배</b>해요!</li>
-    <li>바닥의 조커(★ 표시)가 대신하는 타일을 갖고 있으면, 그 타일과 바꿔서 조커를 가져올 수 있어요.</li>
+    <li>바닥의 조커(♥ 표시)가 대신하는 타일을 갖고 있으면, 그 타일과 바꿔서 조커를 가져올 수 있어요.</li>
     <li>타일을 모두 내려놓으면 즉시 승리! 더미가 바닥나 모두 패스하면 <b>남은 타일이 가장 적은 사람</b>이 이겨요.</li>
     <li>사전에 없는 단어는 <b>‘단어로 인정하기’</b>로 내 사전에 추가할 수 있어요. (이 기기에 저장)</li>
   </ol>
   <p class="dist" id="distText"></p>
+  <p class="dist">데이터 출처: 우리말샘(국립국어원, CC BY-SA 2.0 KR) · mecab-ko-dic(Apache 2.0) · Kengdic(MPL 2.0) · FrequencyWords(CC BY-SA 4.0)</p>
   <form method="dialog"><button class="primary">알겠어요</button></form>
 </dialog>
 
 <script src="words.js"></script>
 <script src="meanings.js"></script>
+<script src="pron.js"></script>
 <script src="game.js"></script>
 <script>
 (function(){
@@ -298,7 +305,7 @@ dialog h2{margin-top:0}
       ce.onclick = () => clickCell(k, c, dir);
       c.parts.forEach((p, pi) => {
         if (!p.joker) return;
-        const jk = el('span', {class:'jk', title:`조커 = ${p.j}`}, `★${p.j}`);
+        const jk = el('span', {class:'jk', title:`조커 = ${p.j}`}, `♥${p.j}`);
         jk.onclick = ev => { ev.stopPropagation(); clickJoker(k, pi); };
         ce.append(jk);
       });
@@ -329,7 +336,7 @@ dialog h2{margin-top:0}
     const r = G.swapJoker(S, k, pi);
     if (!r.ok) { say(r.msg, 'bad'); return render(); }
     addLog(`나: '${r.ch}'의 조커를 '${r.j}' 타일로 바꾸고 조커를 가져왔어요.`);
-    say('조커를 가져왔어요! ★는 어떤 자모로든 쓸 수 있어요.', 'ok');
+    say('조커를 가져왔어요! ♥는 어떤 자모로든 쓸 수 있어요.', 'ok');
     render();
   }
 
@@ -337,9 +344,31 @@ dialog h2{margin-top:0}
     const pv = $('preview'); pv.innerHTML = '';
     if (!input.length) return;
     const js = input.map(t => t.type === 'tile' ? t.tile.j : t.ch);
+    const detail = G.composeDetail(js);
+    // 타일이 합쳐진 곳 안내 (예: ㄹ+ㄱ → ㄺ 겹받침)
+    const mergeLine = () => {
+      if (!detail.merges.length) return null;
+      const d = el('div', {class:'merges'});
+      detail.merges.forEach(m => d.append(el('span', {class:'merge'}, `🔗 ${m.from} → ${m.to} (${m.kind})`)));
+      return d;
+    };
+    // 겹받침 발음 팁
+    const tipBox = w => {
+      const t = G.pronunciationTip(w);
+      if (!t) return null;
+      const d = el('div', {class:'tipbox'});
+      const head = el('div');
+      head.append(el('b', null, `🗣 ${t.tips.length ? '발음 팁' : '발음'}: ${w} → [${t.pron}]`));
+      const sp = el('button', {class:'ibtn mini', title:'발음 듣기', on: () => speak(w)}, '🔊');
+      head.append(sp);
+      d.append(head);
+      t.tips.forEach(x => d.append(el('div', null, x.text)));
+      return d;
+    };
     const cands = G.findCandidates(S, input);
     if (cands.length) {
       pv.append(el('span', null, '✓ 만들 수 있는 단어'));
+      const ml = mergeLine(); if (ml) pv.append(ml);
       cands.forEach(e => {
         const g = el('div', {class:'cgroup'});
         const box = el('span', {class:'meanbox', style:'display:none'}, e.m || '뜻 정보가 없어요');
@@ -349,16 +378,20 @@ dialog h2{margin-top:0}
           el('button', {class:'ibtn', title:'영어 뜻 보기', on: () => { box.style.display = box.style.display === 'none' ? '' : 'none'; }}, '뜻'),
           box);
         pv.append(g);
+        const tb = tipBox(e.w); if (tb) pv.append(tb);
       });
       return;
     }
-    const word = G.compose(js);
+    const word = detail.text;
     pv.append(el('span', {class:'big'}, word));
     if (/^[가-힣]+$/.test(word)) pv.append(el('button', {class:'ibtn', style:'margin-right:10px', on: () => speak(word)}, '🔊'));
+    { const ml = mergeLine(); if (ml) pv.append(ml); }
+    if (/^[가-힣]+$/.test(word)) { const tb = tipBox(word); if (tb) pv.append(tb); }
     if (G.whyNot(S, input) === 'space') {
       pv.append(el('span', {style:'color:var(--bad)'}, '단어는 맞지만 그 방향에 자리가 없어요 (다른 단어와 겹치거나 붙어요)'));
       return;
     }
+    if (/^[가-힣]$/.test(word)) { pv.append(el('span', {style:'color:var(--muted)'}, '2글자 이상 단어만 낼 수 있어요 (예: 닭고기)')); return; }
     pv.append(el('span', {style:'color:var(--muted)'}, '사전에 없는 단어예요'));
     const hasJoker = input.some(t => t.type === 'tile' && t.tile.j === G.JOKER);
     if (!hasJoker && /^[가-힣]{2,}$/.test(word) && G.jamoKey(word) === js.map(x => G.decompose(x).join('')).join('')) {
@@ -376,7 +409,8 @@ dialog h2{margin-top:0}
     input = [];
     const m = r.word.meaning ? ` (${r.word.meaning})` : '';
     addLog(r.word.anchorCh ? `나: 바닥의 '${r.word.anchorCh}'에 이어 '${r.word.text}'${m}` : `나: '${r.word.text}'${m}`);
-    say(`좋아요! ${r.word.text}${r.word.meaning ? ' = ' + r.word.meaning : ''}`, 'ok');
+    const tip = G.pronunciationTip(r.word.text);
+    say(`좋아요! ${r.word.text}${r.word.meaning ? ' = ' + r.word.meaning : ''}${tip ? ` · 발음 [${tip.pron}]` : ''}`, 'ok');
     render();
   }
 
@@ -431,9 +465,11 @@ dialog h2{margin-top:0}
   $('endBtn').onclick = endTurn;
   $('newBtn').onclick = start;
   $('rulesBtn').onclick = () => $('rules').showModal();
-  $('distText').textContent = '타일 구성 (회전 묶음별): ' + Object.entries(G.DIST).map(([j,n]) => `${[...j].join('/')} ${n}`).join(' · ') + ` · ★ 4 (총 200장)`;
+  $('distText').textContent = '타일 구성 (회전 묶음별): ' + Object.entries(G.DIST).map(([j,n]) => `${[...j].join('/')} ${n}`).join(' · ') + ` · ♥ 4 (총 200장)`;
 
   start();
+  // 사전 색인을 미리 만들어 첫 타일 클릭이 느리지 않게
+  setTimeout(() => G.warmup(), 300);
 })();
 </script>
 </body>

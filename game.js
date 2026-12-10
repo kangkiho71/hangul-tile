@@ -22,7 +22,7 @@
   };
   const CONS = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'.split('');
   const VOWS = 'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔ'.split('');
-  const JOKER = '★';
+  const JOKER = '♥'; // 조커: 사랑(love)의 하트, 어떤 자모로든 쓸 수 있음
 
   // 회전: 모음은 시계 방향 90°, 쌍자음이 있는 자음은 쌍자음과 서로 바뀜
   const ROT = {
@@ -50,20 +50,96 @@
 
   // 미리보기용 조합기 (정확한 판정은 사전 대조로 함)
   const VCOMB = {'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ','ㅑㅣ':'ㅒ','ㅕㅣ':'ㅖ'};
-  function compose(js) {
+  // 겹받침: 자음 두 장 → 하나의 받침
+  const JCOMB = {'ㄱㅅ':'ㄳ','ㄴㅈ':'ㄵ','ㄴㅎ':'ㄶ','ㄹㄱ':'ㄺ','ㄹㅁ':'ㄻ','ㄹㅂ':'ㄼ','ㄹㅅ':'ㄽ','ㄹㅌ':'ㄾ','ㄹㅍ':'ㄿ','ㄹㅎ':'ㅀ','ㅂㅅ':'ㅄ'};
+  const mkSyl = (cho, v, jong) => String.fromCharCode(0xAC00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(jong || ''));
+
+  // 자모 배열 → 글자 조합 + 어떤 타일이 합쳐졌는지 (겹모음·겹받침 안내용)
+  function composeDetail(js) {
     let out = '', i = 0;
+    const merges = [];
     while (i < js.length) {
       const x = js[i];
       if (!isC(x)) { out += x; i++; continue; }
       const cho = x; i++;
       if (!isV(js[i])) { out += cho; continue; }
       let v = js[i]; i++;
-      if (VCOMB[v + js[i]]) { v = VCOMB[v + js[i]]; i++; }
+      if (VCOMB[v + js[i]]) { merges.push({ from: v + '+' + js[i], to: VCOMB[v + js[i]], kind: '겹모음' }); v = VCOMB[v + js[i]]; i++; }
       let jong = '';
-      if (isC(js[i]) && !isV(js[i + 1]) && JONG.includes(js[i])) { jong = js[i]; i++; }
-      out += String.fromCharCode(0xAC00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(jong));
+      const pair = (js[i] || '') + (js[i + 1] || '');
+      if (JCOMB[pair] && !isV(js[i + 2])) {
+        jong = JCOMB[pair]; merges.push({ from: js[i] + '+' + js[i + 1], to: jong, kind: '겹받침' }); i += 2;
+      } else if (isC(js[i]) && !isV(js[i + 1]) && JONG.includes(js[i])) { jong = js[i]; i++; }
+      out += mkSyl(cho, v, jong);
     }
-    return out;
+    return { text: out, merges };
+  }
+  const compose = js => composeDetail(js).text;
+
+  // ---------- 겹받침 발음 팁 (표준 발음법 제10·11·14항 기준의 간단 규칙) ----------
+  // sound: 뒤에 자음이 오거나 단어가 끝날 때 나는 소리, silent: 소리 나지 않는 자음
+  const JONG_SOUND = {
+    'ㄳ':{ sound:'ㄱ', silent:'ㅅ' }, 'ㄵ':{ sound:'ㄴ', silent:'ㅈ' }, 'ㄶ':{ sound:'ㄴ', silent:'ㅎ' },
+    'ㄺ':{ sound:'ㄱ', silent:'ㄹ', note:'동사·형용사에서 ㄱ 앞이면 [ㄹ]로 소리 나요. 예) 맑게 [말께]' },
+    'ㄻ':{ sound:'ㅁ', silent:'ㄹ' },
+    'ㄼ':{ sound:'ㄹ', silent:'ㅂ', note:'‘밟다’는 예외로 [밥따]예요.' },
+    'ㄽ':{ sound:'ㄹ', silent:'ㅅ' }, 'ㄾ':{ sound:'ㄹ', silent:'ㅌ' }, 'ㄿ':{ sound:'ㅂ', silent:'ㄹ' },
+    'ㅀ':{ sound:'ㄹ', silent:'ㅎ' }, 'ㅄ':{ sound:'ㅂ', silent:'ㅅ' }
+  };
+  const ASPIRATE = { 'ㄱ':'ㅋ', 'ㄷ':'ㅌ', 'ㅈ':'ㅊ' };
+  const TENSE = { 'ㄱ':'ㄲ', 'ㄷ':'ㄸ', 'ㅂ':'ㅃ', 'ㅅ':'ㅆ', 'ㅈ':'ㅉ' };
+  const rawSyl = ch => {
+    const c = ch.charCodeAt(0) - 0xAC00;
+    if (c < 0 || c > 11171) return null;
+    return { cho: CHO[Math.floor(c / 588)], v: JUNG[Math.floor((c % 588) / 28)], jong: JONG[c % 28] };
+  };
+  // 우리말샘 표준 발음 (철자와 발음이 다른 단어만)
+  const PRON_RAW = (typeof HT_PRON !== 'undefined') ? HT_PRON
+    : (typeof require !== 'undefined' ? (() => { try { return require('./pron.js'); } catch (e) { return ''; } })() : '');
+  let PRON = null;
+  const stdPron = w => {
+    if (!PRON) PRON = new Map(PRON_RAW.split('\n').map(l => l.split('\t')));
+    return PRON.get(w) || '';
+  };
+  // 단어의 발음 정보: 겹받침이면 규칙 설명(tips) 포함, 그 밖에 발음이 철자와 다르면 발음만. 둘 다 아니면 null
+  // 발음은 사전의 표준 발음을 우선 사용하고, 없을 때만 규칙으로 계산
+  function pronunciationTip(word) {
+    const rule = ruleTip(word);
+    const std = stdPron(word);
+    if (rule) return { pron: std || rule.pron, tips: rule.tips, source: std ? 'dict' : 'rule' };
+    if (std) return { pron: std, tips: [], source: 'dict' };
+    return null;
+  }
+  function ruleTip(word) {
+    const syl = [...word].map(rawSyl);
+    if (syl.some(s => !s) || !syl.some(s => JONG_SOUND[s.jong])) return null;
+    const tips = [];
+    syl.forEach((s, k) => {
+      const info = JONG_SOUND[s.jong];
+      if (!info) return;
+      const next = syl[k + 1];
+      const [a, b] = SPLIT[s.jong].split('');
+      if (next && next.cho === 'ㅇ') {
+        if (b === 'ㅎ') {
+          // ㄶ·ㅀ + 모음: ㅎ은 소리 나지 않고 남은 자음이 다음 글자로 넘어감 (많이 [마니])
+          tips.push({ jong: s.jong, text: `${s.jong} 뒤에 모음이 오면 ㅎ은 소리 나지 않고, ${a}이 다음 글자로 넘어가 소리 나요.` });
+          s.jong = ''; next.cho = a;
+        } else {
+          // 그 밖의 겹받침 + 모음: 두 번째 자음이 다음 글자로 넘어감 (ㅅ은 된소리: 값이 [갑씨])
+          tips.push({ jong: s.jong, text: `${s.jong} 뒤에 모음이 오면 ${a}은 받침으로 남고, ${b}은 다음 글자로 넘어가 소리 나요.` });
+          s.jong = a; next.cho = b === 'ㅅ' ? 'ㅆ' : b;
+        }
+      } else {
+        let sound = info.sound, silent = info.silent, extra = '';
+        if (s.jong === 'ㄼ' && s.cho === 'ㅂ' && s.v === 'ㅏ') { sound = 'ㅂ'; silent = 'ㄹ'; extra = ' ‘밟-’은 예외예요.'; }
+        else if (s.jong === 'ㄺ' && next && next.cho === 'ㄱ') extra = ' 단, 동사·형용사에서 ㄱ 앞이면 [ㄹ]로 소리 나요. 예) 맑게 [말께]';
+        tips.push({ jong: s.jong, text: `${s.jong}은 [${sound}]으로 소리 나고, ${silent}은 소리 나지 않아요.${extra}` });
+        if ((s.jong === 'ㄶ' || s.jong === 'ㅀ') && next && ASPIRATE[next.cho]) next.cho = ASPIRATE[next.cho]; // 많다 [만타]
+        else if (next && TENSE[next.cho]) next.cho = TENSE[next.cho]; // 겹받침 뒤 예사소리는 된소리로 (읽다 [익따], 앉다 [안따])
+        s.jong = sound;
+      }
+    });
+    return { pron: syl.map(s => mkSyl(s.cho, s.v, s.jong)).join(''), tips };
   }
 
   // ---------- 영어 뜻 (학습용 기본 단어) ----------
@@ -119,35 +195,35 @@
   const entryCache = new Map();
   const getEntry = w => entryCache.get(w) || (entryCache.set(w, makeEntry(w)), entryCache.get(w));
 
-  // ---------- 타일 (단어 속 자모 빈도로 가중치, 회전 묶음 단위) ----------
-  const FREQ = {};
-  Object.keys(GROUP_OF).forEach(j => (FREQ[j] = 0));
-  COMMON.forEach(e => e.flat.forEach(f => { if (f.j in FREQ) FREQ[f.j]++; }));
-  // 모음 타일 비율 (실제 단어 속 비율은 약 42%지만, 단어를 만들기 쉽게 높임)
-  const VOWEL_SHARE = 0.55;
-  const isVowelGroup = g => isV(g[0]);
+  // ---------- 타일 (실제 한국어 자모 사용 빈도에 비례) ----------
+  // 출처: 명사 사전(mecab-ko-dic) ∩ 자막 빈도 상위 5만 단어(OpenSubtitles 2018)를
+  //       단어 사용 횟수로 가중해 자모 약 248만 개를 센 결과 (%, 모음 합계 42.8%)
+  const FREQ = {
+    'ㅇ':10.78,'ㅏ':10.18,'ㅣ':9.04,'ㄱ':7.76,'ㄴ':6.74,'ㅈ':5.72,'ㅗ':5.62,'ㅁ':5.14,'ㄹ':5.09,'ㅅ':4.71,
+    'ㅓ':4.56,'ㅡ':3.31,'ㅜ':3.24,'ㅂ':2.61,'ㄷ':2.59,'ㅎ':2.02,'ㅐ':1.95,'ㅕ':1.87,'ㅔ':1.70,'ㅌ':0.93,
+    'ㅊ':0.93,'ㅍ':0.80,'ㅑ':0.58,'ㅋ':0.54,'ㅛ':0.53,'ㄲ':0.29,'ㅃ':0.22,'ㅠ':0.19,'ㅆ':0.18,'ㄸ':0.08,'ㅉ':0.08
+  };
+  // 회전 묶음별 개수: 빈도 비율 그대로 나누고 반올림 오차는 최대 나머지 방식으로 보정 (각 묶음 최소 1장)
   const GROUP_COUNT = (() => {
-    const n = TOTAL_TILES - JOKERS, d = GROUPS.map(() => 0);
-    const nV = Math.round(n * VOWEL_SHARE);
-    // 모음 묶음과 자음 묶음을 각각 정해진 개수 안에서 빈도대로 나눔
-    [[true, nV], [false, n - nV]].forEach(([vow, target]) => {
-      const idx = GROUPS.map((g, i) => i).filter(i => isVowelGroup(GROUPS[i]) === vow);
-      const gf = idx.map(i => GROUPS[i].reduce((a, j) => a + FREQ[j], 0));
-      const total = gf.reduce((a, b) => a + b, 0);
-      idx.forEach((i, k) => (d[i] = Math.max(2, Math.round(gf[k] / total * target))));
-      let sum = idx.reduce((a, i) => a + d[i], 0);
-      const order = idx.slice().sort((a, b) => d[b] - d[a]);
-      for (let k = 0; sum !== target; k = (k + 1) % Math.min(3, order.length)) { const step = sum > target ? -1 : 1; d[order[k]] += step; sum += step; }
-    });
+    const n = TOTAL_TILES - JOKERS;
+    const gf = GROUPS.map(g => g.reduce((a, j) => a + (FREQ[j] || 0), 0));
+    const total = gf.reduce((a, b) => a + b, 0);
+    const exact = gf.map(f => f / total * n);
+    const d = exact.map(x => Math.max(1, Math.floor(x)));
+    let rest = n - d.reduce((a, b) => a + b, 0);
+    const byRem = exact.map((x, i) => i).sort((a, b) => (exact[b] - Math.floor(exact[b])) - (exact[a] - Math.floor(exact[a])));
+    for (let k = 0; rest > 0; k = (k + 1) % byRem.length, rest--) d[byRem[k]]++;
+    for (let k = byRem.length - 1; rest < 0; k = (k - 1 + byRem.length) % byRem.length) if (d[byRem[k]] > 1) { d[byRem[k]]--; rest++; }
     return d;
   })();
+  const VOWEL_RATIO = GROUPS.reduce((a, g, i) => a + (isV(g[0]) ? GROUP_COUNT[i] : 0), 0) / (TOTAL_TILES - JOKERS);
   const DIST = {};
   GROUPS.forEach((g, i) => (DIST[g.join('')] = GROUP_COUNT[i]));
-  // 처음 받는 타일의 모양은 실제로 많이 쓰이는 모양일수록 자주 나옴
+  // 타일의 처음 모양도 실제 빈도 비율대로 (예: ㅏ/ㅗ/ㅓ/ㅜ 묶음은 ㅏ가 가장 자주)
   function pickFace(g) {
-    const tot = g.reduce((a, j) => a + FREQ[j] + 1, 0);
+    const tot = g.reduce((a, j) => a + FREQ[j], 0);
     let r = Math.random() * tot;
-    for (const j of g) { r -= FREQ[j] + 1; if (r <= 0) return j; }
+    for (const j of g) { r -= FREQ[j]; if (r <= 0) return j; }
     return g[0];
   }
 
@@ -165,12 +241,13 @@
   // ---------- 게임 상태 ----------
   function newGame(names, aiFlags) {
     const bag = shuffle(makeTiles());
-    // 시작 타일은 모음 절반 · 자음 절반 (조커는 아무 쪽으로나 셈)
+    // 시작 타일도 실제 모음·자음 비율대로 (12장 → 모음 5장 · 자음 7장, 조커는 아무 쪽으로나 셈)
     const deal = () => {
-      const hand = []; let v = 0, c = 0; const half = HAND_SIZE / 2;
+      const hand = []; let v = 0, c = 0;
+      const nV = Math.round(HAND_SIZE * VOWEL_RATIO), nC = HAND_SIZE - nV;
       for (let i = bag.length - 1; i >= 0 && hand.length < HAND_SIZE; i--) {
         const t = bag[i], isVow = isV(t.j), isJ = t.j === JOKER;
-        if (isJ || (isVow && v < half) || (!isVow && c < half)) {
+        if (isJ || (isVow && v < nV) || (!isVow && c < nC)) {
           if (!isJ) isVow ? v++ : c++;
           hand.push(bag.splice(i, 1)[0]);
         }
@@ -437,9 +514,9 @@
 
   const api = {
     CONS, VOWS, JOKER, HAND_SIZE, MAX_HAND, DIST, COMMON, ROT, GROUPS,
-    decompose, compose, jamoKey, isV, isC, parseKey, anchorDir, meaningOf, baseOf,
+    decompose, compose, composeDetail, pronunciationTip, jamoKey, isV, isC, parseKey, anchorDir, meaningOf, baseOf,
     newGame, beginTurn, undoTurn, matchEntry, findCandidates, whyNot, placeWord, swapJoker, rotateTile, endTurn,
-    findBestPlay, aiTakeTurn, addCustomWord, dictSize: () => (ensureIndex(), [...KEYMAP.values()].reduce((a, b) => a + b.length, 0))
+    findBestPlay, aiTakeTurn, addCustomWord, warmup: () => { ensureIndex(); stdPron(''); }, dictSize: () => (ensureIndex(), [...KEYMAP.values()].reduce((a, b) => a + b.length, 0))
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.HangulTile = api;
