@@ -39,6 +39,12 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
 .tile.back{background:var(--tile-edge);box-shadow:none;width:18px;height:26px;margin:2px;cursor:default}
 .tile:hover{transform:translateY(-2px)} .tile.back:hover{transform:none}
 .tile.anchor{width:auto;padding:0 10px;border-style:dashed;color:var(--accent)}
+.tile{position:relative}
+.rot{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:99px;background:var(--accent);color:#fff;
+  font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.rot:hover{filter:brightness(1.1)}
+.tile.spin .face{display:inline-block;animation:spin .25s ease-out}
+@keyframes spin{from{transform:rotate(-90deg)}to{transform:rotate(0)}}
 #hand{min-height:64px}
 #input{min-height:60px;border:2px dashed var(--line);border-radius:12px;padding:4px}
 #input:empty::before{content:"손 타일이나 바닥의 글자를 순서대로 눌러 단어를 조합하세요";color:var(--muted);font-size:14px;display:block;padding:16px}
@@ -139,7 +145,9 @@ dialog h2{margin-top:0}
       예) 가로 <b>기억</b>의 ‘기’ → 아래로 <b>기차</b>, 또는 위로 <b>도자기</b> → 세로 도자기의 ‘도’ → 오른쪽으로 <b>도시락</b></li>
     <li>새 단어는 다른 단어와 겹치거나 옆으로 붙으면 안 돼요. 이어 붙이지 않은 새 단어는 내 것은 왼쪽, 컴퓨터 것은 오른쪽 빈자리에 자동으로 놓여요.</li>
     <li>조합칸에서 <b>🔊 듣기</b>로 발음을, <b>뜻</b>으로 영어 뜻을 볼 수 있어요. 바닥 아래 단어 목록을 눌러도 발음이 나와요.</li>
-    <li>ㄲ·ㅆ·ㅘ·ㅢ 같은 글자는 두 장을 합쳐요. 예) ㄲ = ㄱ+ㄱ, ㅘ = ㅗ+ㅏ</li>
+    <li><b>타일 회전 ↻</b>: 모음은 시계 방향으로 돌아가요. ㅓ→ㅗ→ㅏ→ㅜ→ㅓ, ㅕ→ㅛ→ㅑ→ㅠ→ㅕ, ㅡ↔ㅣ<br>
+      자음 ㄱ·ㄷ·ㅂ·ㅅ·ㅈ은 돌리면 쌍자음 ㄲ·ㄸ·ㅃ·ㅆ·ㅉ이 돼요. 회전은 내 차례에 언제든 자유롭게!</li>
+    <li>ㅘ·ㅢ·ㅟ 같은 겹모음은 두 장을 합쳐요. 예) ㅘ = ㅗ+ㅏ, ㅢ = ㅡ+ㅣ, ㅟ = ㅜ+ㅣ</li>
     <li>낼 단어가 없으면 <b>타일을 1장 가져오고</b> 차례를 넘겨요.</li>
     <li>손에 든 타일이 <b>25장을 넘으면 패배</b>해요!</li>
     <li>바닥의 조커(★ 표시)가 대신하는 타일을 갖고 있으면, 그 타일과 바꿔서 조커를 가져올 수 있어요.</li>
@@ -166,7 +174,8 @@ dialog h2{margin-top:0}
     try { const a = JSON.parse(localStorage.getItem(STORE) || '[]'); if (!a.includes(w)) a.push(w); localStorage.setItem(STORE, JSON.stringify(a)); } catch (e) {}
   }
 
-  const order = j => j === G.JOKER ? 200 : (G.CONS.includes(j) ? G.CONS.indexOf(j) : 100 + G.VOWS.indexOf(j));
+  // 정렬은 회전 묶음의 대표 글자 기준 (회전해도 자리가 바뀌지 않게)
+  const order = j => { if (j === G.JOKER) return 200; const b = G.baseOf(j); return G.CONS.includes(b) ? G.CONS.indexOf(b) : 100 + G.VOWS.indexOf(b); };
   const cls = j => j === G.JOKER ? 'j' : (G.isV(j) ? 'v' : 'c');
   const me = () => S.players[0];
   const myTurn = () => S.turn === 0 && !S.over && !busy;
@@ -207,9 +216,21 @@ dialog h2{margin-top:0}
     render();
   }
 
-  function tileEl(t, onClick){
-    const e = el('span', {class: 'tile ' + cls(t.j)}, t.j);
+  let spinId = null; // 방금 회전한 타일 (애니메이션용)
+  function tileEl(t, onClick, canRotate){
+    const e = el('span', {class: 'tile ' + cls(t.j) + (t.id === spinId ? ' spin' : '')});
+    e.append(el('span', {class:'face'}, t.j));
     if (onClick) e.onclick = onClick;
+    if (canRotate && G.ROT[t.j]) {
+      const r = el('span', {class:'rot', title: G.isV(t.j) ? '시계 방향으로 회전' : '쌍자음으로 바꾸기'}, '↻');
+      r.onclick = ev => {
+        ev.stopPropagation();
+        if (!myTurn()) return;
+        const res = G.rotateTile(S, t.id);
+        if (res.ok) { spinId = t.id; render(); spinId = null; }
+      };
+      e.append(r);
+    }
     return e;
   }
 
@@ -231,18 +252,18 @@ dialog h2{margin-top:0}
 
     const inp = $('input'); inp.innerHTML = '';
     input.forEach((tok, i) => {
-      const e = tok.type === 'tile' ? tileEl(tok.tile) : el('span', {class: 'tile anchor'}, tok.ch);
+      const e = tok.type === 'tile' ? tileEl(tok.tile, null, true) : el('span', {class: 'tile anchor'}, tok.ch);
       e.onclick = () => { if (!myTurn()) return; input.splice(i, 1); render(); };
       inp.append(e);
     });
     renderPreview();
 
     const used = new Set(input.filter(t => t.type === 'tile').map(t => t.tile.id));
-    const hand = me().hand.filter(t => !used.has(t.id)).sort((a,b) => order(a.j) - order(b.j));
+    const hand = me().hand.filter(t => !used.has(t.id)).sort((a,b) => (order(a.j) - order(b.j)) || (a.id - b.id));
     const hl = $('handLabel'); hl.innerHTML = '';
     hl.append(el('span', {class: me().hand.length >= G.MAX_HAND - 3 ? 'warn' : ''}, `내 타일 · ${me().hand.length} / ${G.MAX_HAND}장`));
     const h = $('hand'); h.innerHTML = '';
-    hand.forEach(t => h.append(tileEl(t, () => { if (!myTurn()) return; input.push({type:'tile', tile:t}); say(''); render(); })));
+    hand.forEach(t => h.append(tileEl(t, () => { if (!myTurn()) return; input.push({type:'tile', tile:t}); say(''); render(); }, true)));
 
     const can = myTurn();
     $('placeBtn').disabled = !can || !input.length;
@@ -404,12 +425,13 @@ dialog h2{margin-top:0}
     let t = `힌트: ‘${e.w[0]}’로 시작하는 ${e.w.length}글자 단어`;
     if (e.m) t += ` — ${e.m}`;
     if (b.anchorCh) t += ` (바닥의 ‘${b.anchorCh}’ 활용)`;
+    if (b.tokens.some(x => x.face && x.tile.j !== x.face)) t += ' · 타일 회전이 필요해요 ↻';
     say(t);
   };
   $('endBtn').onclick = endTurn;
   $('newBtn').onclick = start;
   $('rulesBtn').onclick = () => $('rules').showModal();
-  $('distText').textContent = '타일 구성: ' + Object.entries(G.DIST).map(([j,n]) => `${j}${n}`).join(' ') + ` ★4`;
+  $('distText').textContent = '타일 구성 (회전 묶음별): ' + Object.entries(G.DIST).map(([j,n]) => `${[...j].join('/')} ${n}`).join(' · ') + ` · ★ 4 (총 200장)`;
 
   start();
 })();

@@ -15,14 +15,28 @@
   const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
   const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
   const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+  // 복합 모음·겹받침 → 기본 타일 조합 (쌍자음 ㄲㄸㅃㅆㅉ은 회전으로 만드는 타일 하나)
   const SPLIT = {
-    'ㄲ':'ㄱㄱ','ㄸ':'ㄷㄷ','ㅃ':'ㅂㅂ','ㅆ':'ㅅㅅ','ㅉ':'ㅈㅈ',
     'ㅒ':'ㅑㅣ','ㅖ':'ㅕㅣ','ㅘ':'ㅗㅏ','ㅙ':'ㅗㅐ','ㅚ':'ㅗㅣ','ㅝ':'ㅜㅓ','ㅞ':'ㅜㅔ','ㅟ':'ㅜㅣ','ㅢ':'ㅡㅣ',
     'ㄳ':'ㄱㅅ','ㄵ':'ㄴㅈ','ㄶ':'ㄴㅎ','ㄺ':'ㄹㄱ','ㄻ':'ㄹㅁ','ㄼ':'ㄹㅂ','ㄽ':'ㄹㅅ','ㄾ':'ㄹㅌ','ㄿ':'ㄹㅍ','ㅀ':'ㄹㅎ','ㅄ':'ㅂㅅ'
   };
   const CONS = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'.split('');
   const VOWS = 'ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔ'.split('');
   const JOKER = '★';
+
+  // 회전: 모음은 시계 방향 90°, 쌍자음이 있는 자음은 쌍자음과 서로 바뀜
+  const ROT = {
+    'ㅓ':'ㅗ','ㅗ':'ㅏ','ㅏ':'ㅜ','ㅜ':'ㅓ',
+    'ㅕ':'ㅛ','ㅛ':'ㅑ','ㅑ':'ㅠ','ㅠ':'ㅕ',
+    'ㅡ':'ㅣ','ㅣ':'ㅡ',
+    'ㄱ':'ㄲ','ㄲ':'ㄱ','ㄷ':'ㄸ','ㄸ':'ㄷ','ㅂ':'ㅃ','ㅃ':'ㅂ','ㅅ':'ㅆ','ㅆ':'ㅅ','ㅈ':'ㅉ','ㅉ':'ㅈ'
+  };
+  // 회전으로 서로 바뀌는 타일 묶음 (첫 글자가 대표)
+  const GROUPS = [['ㄱ','ㄲ'],['ㄴ'],['ㄷ','ㄸ'],['ㄹ'],['ㅁ'],['ㅂ','ㅃ'],['ㅅ','ㅆ'],['ㅇ'],['ㅈ','ㅉ'],['ㅊ'],['ㅋ'],['ㅌ'],['ㅍ'],['ㅎ'],
+    ['ㅏ','ㅗ','ㅓ','ㅜ'],['ㅑ','ㅛ','ㅕ','ㅠ'],['ㅣ','ㅡ'],['ㅐ'],['ㅔ']];
+  const GROUP_OF = {};
+  GROUPS.forEach((g, i) => g.forEach(j => (GROUP_OF[j] = i)));
+  const baseOf = j => (j in GROUP_OF ? GROUPS[GROUP_OF[j]][0] : j);
 
   function basic(j) { return SPLIT[j] ? SPLIT[j].split('') : (j ? [j] : []); }
   function decompose(ch) {
@@ -36,22 +50,17 @@
 
   // 미리보기용 조합기 (정확한 판정은 사전 대조로 함)
   const VCOMB = {'ㅗㅏ':'ㅘ','ㅗㅐ':'ㅙ','ㅗㅣ':'ㅚ','ㅜㅓ':'ㅝ','ㅜㅔ':'ㅞ','ㅜㅣ':'ㅟ','ㅡㅣ':'ㅢ','ㅑㅣ':'ㅒ','ㅕㅣ':'ㅖ'};
-  const CCOMB = {'ㄱㄱ':'ㄲ','ㄷㄷ':'ㄸ','ㅂㅂ':'ㅃ','ㅅㅅ':'ㅆ','ㅈㅈ':'ㅉ'};
   function compose(js) {
     let out = '', i = 0;
     while (i < js.length) {
       const x = js[i];
       if (!isC(x)) { out += x; i++; continue; }
-      let cho = x; i++;
-      if (CCOMB[cho + js[i]] && isV(js[i + 1])) { cho = CCOMB[cho + js[i]]; i++; }
+      const cho = x; i++;
       if (!isV(js[i])) { out += cho; continue; }
       let v = js[i]; i++;
       if (VCOMB[v + js[i]]) { v = VCOMB[v + js[i]]; i++; }
       let jong = '';
-      if (isC(js[i]) && !isV(js[i + 1])) {
-        if (js[i + 1] === js[i] && (js[i] === 'ㄱ' || js[i] === 'ㅅ') && !isV(js[i + 2])) { jong = CCOMB[js[i] + js[i]]; i += 2; }
-        else if (JONG.includes(js[i])) { jong = js[i]; i++; }
-      }
+      if (isC(js[i]) && !isV(js[i + 1]) && JONG.includes(js[i])) { jong = js[i]; i++; }
       out += String.fromCharCode(0xAC00 + (CHO.indexOf(cho) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(jong));
     }
     return out;
@@ -110,18 +119,37 @@
   const entryCache = new Map();
   const getEntry = w => entryCache.get(w) || (entryCache.set(w, makeEntry(w)), entryCache.get(w));
 
-  // ---------- 타일 (단어 속 자모 빈도로 가중치) ----------
-  const DIST = (() => {
-    const freq = {}; let total = 0;
-    [...CONS, ...VOWS].forEach(j => (freq[j] = 0));
-    COMMON.forEach(e => e.flat.forEach(f => { if (f.j in freq) { freq[f.j]++; total++; } }));
-    const n = TOTAL_TILES - JOKERS, d = {};
-    let sum = 0;
-    for (const j in freq) { d[j] = Math.max(2, Math.round(freq[j] / total * n)); sum += d[j]; }
-    const keys = Object.keys(d).sort((a, b) => d[b] - d[a]);
-    for (let i = 0; sum !== n; i = (i + 1) % 5) { const step = sum > n ? -1 : 1; d[keys[i]] += step; sum += step; }
+  // ---------- 타일 (단어 속 자모 빈도로 가중치, 회전 묶음 단위) ----------
+  const FREQ = {};
+  Object.keys(GROUP_OF).forEach(j => (FREQ[j] = 0));
+  COMMON.forEach(e => e.flat.forEach(f => { if (f.j in FREQ) FREQ[f.j]++; }));
+  // 모음 타일 비율 (실제 단어 속 비율은 약 42%지만, 단어를 만들기 쉽게 높임)
+  const VOWEL_SHARE = 0.55;
+  const isVowelGroup = g => isV(g[0]);
+  const GROUP_COUNT = (() => {
+    const n = TOTAL_TILES - JOKERS, d = GROUPS.map(() => 0);
+    const nV = Math.round(n * VOWEL_SHARE);
+    // 모음 묶음과 자음 묶음을 각각 정해진 개수 안에서 빈도대로 나눔
+    [[true, nV], [false, n - nV]].forEach(([vow, target]) => {
+      const idx = GROUPS.map((g, i) => i).filter(i => isVowelGroup(GROUPS[i]) === vow);
+      const gf = idx.map(i => GROUPS[i].reduce((a, j) => a + FREQ[j], 0));
+      const total = gf.reduce((a, b) => a + b, 0);
+      idx.forEach((i, k) => (d[i] = Math.max(2, Math.round(gf[k] / total * target))));
+      let sum = idx.reduce((a, i) => a + d[i], 0);
+      const order = idx.slice().sort((a, b) => d[b] - d[a]);
+      for (let k = 0; sum !== target; k = (k + 1) % Math.min(3, order.length)) { const step = sum > target ? -1 : 1; d[order[k]] += step; sum += step; }
+    });
     return d;
   })();
+  const DIST = {};
+  GROUPS.forEach((g, i) => (DIST[g.join('')] = GROUP_COUNT[i]));
+  // 처음 받는 타일의 모양은 실제로 많이 쓰이는 모양일수록 자주 나옴
+  function pickFace(g) {
+    const tot = g.reduce((a, j) => a + FREQ[j] + 1, 0);
+    let r = Math.random() * tot;
+    for (const j of g) { r -= FREQ[j] + 1; if (r <= 0) return j; }
+    return g[0];
+  }
 
   function shuffle(a) {
     for (let i = a.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [a[i], a[r]] = [a[r], a[i]]; }
@@ -129,7 +157,7 @@
   }
   function makeTiles() {
     const tiles = []; let id = 1;
-    for (const j in DIST) for (let n = 0; n < DIST[j]; n++) tiles.push({ id: id++, j });
+    GROUPS.forEach((g, i) => { for (let n = 0; n < GROUP_COUNT[i]; n++) tiles.push({ id: id++, j: pickFace(g) }); });
     for (let n = 0; n < JOKERS; n++) tiles.push({ id: id++, j: JOKER });
     return tiles;
   }
@@ -137,7 +165,19 @@
   // ---------- 게임 상태 ----------
   function newGame(names, aiFlags) {
     const bag = shuffle(makeTiles());
-    const players = names.map((name, i) => ({ name, isAI: !!aiFlags[i], hand: bag.splice(0, HAND_SIZE) }));
+    // 시작 타일은 모음 절반 · 자음 절반 (조커는 아무 쪽으로나 셈)
+    const deal = () => {
+      const hand = []; let v = 0, c = 0; const half = HAND_SIZE / 2;
+      for (let i = bag.length - 1; i >= 0 && hand.length < HAND_SIZE; i--) {
+        const t = bag[i], isVow = isV(t.j), isJ = t.j === JOKER;
+        if (isJ || (isVow && v < half) || (!isVow && c < half)) {
+          if (!isJ) isVow ? v++ : c++;
+          hand.push(bag.splice(i, 1)[0]);
+        }
+      }
+      return hand;
+    };
+    const players = names.map((name, i) => ({ name, isAI: !!aiFlags[i], hand: deal() }));
     const s = { bag, players, cells: {}, words: [], turn: 0, placedThisTurn: 0, passes: 0, over: false, winners: null, loser: null, nextId: 1, snapshot: null };
     beginTurn(s);
     return s;
@@ -283,12 +323,22 @@
     const c = s.cells[cellKey];
     const part = c && c.parts[pi];
     if (!part || !part.joker) return { ok: false, msg: '조커가 아니에요.' };
-    const idx = p.hand.findIndex(t => t.j === part.j);
-    if (idx < 0) return { ok: false, msg: `이 조커는 '${part.j}' 역할이에요. '${part.j}' 타일이 있어야 바꿀 수 있어요.` };
+    // 같은 모양이 없으면 회전해서 같은 모양이 되는 타일을 사용
+    let idx = p.hand.findIndex(t => t.j === part.j);
+    if (idx < 0) idx = p.hand.findIndex(t => t.j !== JOKER && GROUP_OF[t.j] === GROUP_OF[part.j]);
+    if (idx < 0) return { ok: false, msg: `이 조커는 '${part.j}' 역할이에요. '${part.j}' 타일(또는 회전해서 '${part.j}'가 되는 타일)이 있어야 바꿀 수 있어요.` };
     const t = p.hand.splice(idx, 1)[0];
     p.hand.push({ id: part.tileId, j: JOKER });
     part.joker = false; part.tileId = t.id;
     return { ok: true, j: part.j, ch: c.ch };
+  }
+
+  // 손에 든 타일 회전 (모음: 시계 방향 90°, 자음: 쌍자음과 전환)
+  function rotateTile(s, tileId) {
+    const t = s.players[s.turn].hand.find(x => x.id === tileId);
+    if (!t || !ROT[t.j]) return { ok: false };
+    t.j = ROT[t.j];
+    return { ok: true, j: t.j };
   }
 
   function finishByFewest(s, exclude) {
@@ -317,16 +367,22 @@
   }
 
   // 손 타일로 만들 수 있는 가장 좋은 단어 (컴퓨터 & 힌트용, 자주 쓰는 단어에서만 찾음)
+  // 회전으로 바뀌는 타일은 같은 묶음으로 보고, 필요한 모양(face)을 함께 돌려줌
   function findBestPlay(s, pi) {
     const hand = s.players[pi].hand;
-    const byJ = {}, jokers = [];
-    hand.forEach(t => (t.j === JOKER ? jokers.push(t) : (byJ[t.j] = byJ[t.j] || []).push(t)));
+    const byG = {}, jokers = [];
+    hand.forEach(t => (t.j === JOKER ? jokers.push(t) : (byG[GROUP_OF[t.j]] = byG[GROUP_OF[t.j]] || []).push(t)));
     let best = null;
     const tryEntry = (e, anchorK, anchorRef) => {
       const need = {}; let n = 0;
-      for (const f of e.flat) { if (f.k === anchorK) continue; need[f.j] = (need[f.j] || 0) + 1; n++; }
+      for (const f of e.flat) {
+        if (f.k === anchorK) continue;
+        const g = GROUP_OF[f.j];
+        if (g === undefined) return;
+        need[g] = (need[g] || 0) + 1; n++;
+      }
       let def = 0;
-      for (const j in need) { const have = byJ[j] ? byJ[j].length : 0; if (need[j] > have) def += need[j] - have; }
+      for (const g in need) { const have = byG[g] ? byG[g].length : 0; if (need[g] > have) def += need[g] - have; }
       if (def > jokers.length) return;
       const score = n - def * 0.6 + Math.random() * 0.3;
       if (best && score <= best.score) return;
@@ -334,8 +390,8 @@
       e.syl.forEach((x, k) => {
         if (k === anchorK) { tokens.push(Object.assign({ type: 'anchor' }, anchorRef)); return; }
         for (const j of x.jamo) {
-          const arr = byJ[j], u = used[j] || 0;
-          if (arr && u < arr.length) { tokens.push({ type: 'tile', tile: arr[u] }); used[j] = u + 1; }
+          const g = GROUP_OF[j], arr = byG[g], u = used[g] || 0;
+          if (arr && u < arr.length) { tokens.push({ type: 'tile', tile: arr[u], face: j }); used[g] = u + 1; }
           else tokens.push({ type: 'tile', tile: jokers[ju++] });
         }
       });
@@ -358,7 +414,7 @@
   function aiTakeTurn(s) {
     const p = s.players[s.turn], name = p.name, msgs = [];
     for (const k in s.cells) s.cells[k].parts.forEach((part, pi) => {
-      if (part.joker && p.hand.some(t => t.j === part.j)) {
+      if (part.joker && p.hand.some(t => t.j !== JOKER && GROUP_OF[t.j] === GROUP_OF[part.j])) {
         const r = swapJoker(s, k, pi);
         if (r.ok) msgs.push(`${name}: '${r.ch}'의 조커를 '${r.j}' 타일로 바꾸고 조커를 가져갔어요.`);
       }
@@ -366,6 +422,7 @@
     for (;;) {
       const b = findBestPlay(s, s.turn);
       if (!b) break;
+      b.tokens.forEach(t => { if (t.face) t.tile.j = t.face; }); // 필요한 모양으로 회전
       const r = placeWord(s, b.tokens, b.entry);
       if (!r.ok) break;
       const m = r.word.meaning ? ` (${r.word.meaning})` : '';
@@ -379,9 +436,9 @@
   }
 
   const api = {
-    CONS, VOWS, JOKER, HAND_SIZE, MAX_HAND, DIST, COMMON,
-    decompose, compose, jamoKey, isV, isC, parseKey, anchorDir, meaningOf,
-    newGame, beginTurn, undoTurn, matchEntry, findCandidates, whyNot, placeWord, swapJoker, endTurn,
+    CONS, VOWS, JOKER, HAND_SIZE, MAX_HAND, DIST, COMMON, ROT, GROUPS,
+    decompose, compose, jamoKey, isV, isC, parseKey, anchorDir, meaningOf, baseOf,
+    newGame, beginTurn, undoTurn, matchEntry, findCandidates, whyNot, placeWord, swapJoker, rotateTile, endTurn,
     findBestPlay, aiTakeTurn, addCustomWord, dictSize: () => (ensureIndex(), [...KEYMAP.values()].reduce((a, b) => a + b.length, 0))
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
